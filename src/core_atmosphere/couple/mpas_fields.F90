@@ -85,12 +85,14 @@ contains
   subroutine field_init(mpas)
     type(logical), intent(in), optional :: mpas
     field_list = [ &
-      add_field("inst_total_soil_moisture_content","smc", "m3 m-3", &
-        IMPORT_F, TMP_EXPORT_T, 0.20d0), &
-      add_field("inst_soil_moisture_content","slc", "m3 m-3", &
-        IMPORT_F, TMP_EXPORT_T, 0.20d0), &
-      add_field("inst_soil_temperature","stc", "K", &
-        IMPORT_F, EXPORT_F, 288.d0), &
+      !add_field("inst_total_soil_moisture_ratio","smcratio", "-", &
+      !  IMPORT_F, EXPORT_F, 1.0d0), &
+      !add_field("inst_total_soil_moisture_content","smcret", "m3 m-3", &
+      !  IMPORT_F, EXPORT_F, 0.20d0), & 
+      !add_field("inst_soil_moisture_content","slc", "m3 m-3", &
+      !  IMPORT_F, TMP_EXPORT_T, 0.20d0), &
+      !add_field("inst_soil_temperature","stc", "K", &
+      !  IMPORT_F, EXPORT_F, 288.d0), &
       add_field("liquid_fraction_of_soil_moisture_layer_1","sh2ox1", "m3 m-3", &
         IMPORT_T, EXPORT_T, 0.20d0), &
       add_field("liquid_fraction_of_soil_moisture_layer_2","sh2ox2", "m3 m-3", &
@@ -99,14 +101,27 @@ contains
         IMPORT_T, EXPORT_T, 0.20d0), &
       add_field("liquid_fraction_of_soil_moisture_layer_4","sh2ox4", "m3 m-3", &
         IMPORT_T, EXPORT_T, 0.20d0), &
-      add_field("soil_moisture_fraction_layer_1","smc1", "m3 m-3", &
-        IMPORT_T, EXPORT_T, 0.20d0), &
-      add_field("soil_moisture_fraction_layer_2","smc2", "m3 m-3", &
-        IMPORT_T, EXPORT_T, 0.20d0), &
-      add_field("soil_moisture_fraction_layer_3","smc3", "m3 m-3", &
-        IMPORT_T, EXPORT_T, 0.20d0), &
-      add_field("soil_moisture_fraction_layer_4","smc4", "m3 m-3", &
-        IMPORT_T, EXPORT_T, 0.20d0), &
+      ! MPAS -> hydro leg: export-only, carries the current/previous smois
+      ! ratio (see update_export_fields_after_advance).
+      add_field("soil_moisture_ratio_layer_1","smcratio1", "-", &
+        IMPORT_F, EXPORT_T, 1.0d0), &
+      add_field("soil_moisture_ratio_layer_2","smcratio2", "-", &
+        IMPORT_F, EXPORT_T, 1.0d0), &
+      add_field("soil_moisture_ratio_layer_3","smcratio3", "-", &
+        IMPORT_F, EXPORT_T, 1.0d0), &
+      add_field("soil_moisture_ratio_layer_4","smcratio4", "-", &
+        IMPORT_F, EXPORT_T, 1.0d0), &
+      ! hydro -> MPAS leg: import-only, carries WRF-Hydro's actual (real,
+      ! not ratio) soil moisture. Distinct name/standard name from smc1-4
+      ! so the two directions never share a field or its backing memory.
+      add_field("soil_moisture_fraction_layer_1_returned","smcret1", "m3 m-3", &
+        IMPORT_T, EXPORT_F, 0.20d0), &
+      add_field("soil_moisture_fraction_layer_2_returned","smcret2", "m3 m-3", &
+        IMPORT_T, EXPORT_F, 0.20d0), &
+      add_field("soil_moisture_fraction_layer_3_returned","smcret3", "m3 m-3", &
+        IMPORT_T, EXPORT_F, 0.20d0), &
+      add_field("soil_moisture_fraction_layer_4_returned","smcret4", "m3 m-3", &
+        IMPORT_T, EXPORT_F, 0.20d0), &
       add_field("soil_temperature_layer_1","stc1", "K", &
         IMPORT_F, EXPORT_T, 288.d0), &
       add_field("soil_temperature_layer_2","stc2", "K", &
@@ -124,11 +139,11 @@ contains
       add_field("time_step_infiltration_excess","infxsrt", "mm", &
         IMPORT_F, EXPORT_T, 0.00d0), &
       add_field("soil_column_drainage","soldrain", "mm", &
-        IMPORT_F, EXPORT_T, 0.00d0), &
-      add_field("surface_runoff_accumulated","sfcrunoff", "mm", &
-        IMPORT_F, EXPORT_F, 0.00d0), &
-      add_field("subsurface_runoff_accumulated","udrunoff", "mm", &
-        IMPORT_F, EXPORT_F, 0.00d0) &
+        IMPORT_F, EXPORT_T, 0.00d0) &
+      !add_field("surface_runoff_accumulated","sfcrunoff", "mm", &
+      !  IMPORT_F, EXPORT_F, 0.00d0), &
+      !add_field("subsurface_runoff_accumulated","udrunoff", "mm", &
+      !  IMPORT_F, EXPORT_F, 0.00d0) &
         ]
 
     ! add NoahMP Variables that MPAS provides
@@ -234,6 +249,7 @@ contains
     real(kind=RKIND), dimension(:), pointer :: soldrain, infxsrt
     real(kind=RKIND), dimension(:,:), pointer :: smois, sh2o, tslb
     integer :: rc, n
+    real(kind=RKIND), parameter :: smois_ratio_eps = 1.0d-6
 
     ! Pack latest MPAS state into NUOPC export buffers.
     ! diag_physics already passed
@@ -265,14 +281,44 @@ contains
           mpas_noahmp%tslb(:,3) = tslb(3,mpas_noahmp%its:mpas_noahmp%ite)
        case("stc4")
           mpas_noahmp%tslb(:,4) = tslb(4,mpas_noahmp%its:mpas_noahmp%ite)
-       case("smc1")
-          mpas_noahmp%smois1_buf(:) = smois(1, mpas_noahmp%its:mpas_noahmp%ite)
-       case("smc2")
-          mpas_noahmp%smois2_buf(:) = smois(2, mpas_noahmp%its:mpas_noahmp%ite)
-       case("smc3")
-          mpas_noahmp%smois3_buf(:) = smois(3, mpas_noahmp%its:mpas_noahmp%ite)
-       case("smc4")
-          mpas_noahmp%smois4_buf(:) = smois(4, mpas_noahmp%its:mpas_noahmp%ite)
+       case("smcratio1")
+          ! Export the ratio of current to previous smois rather than the raw
+          ! value. smois1_prev is seeded with the real smois initial condition
+          ! in field_create, so this ratio is meaningful from the first call.
+          where (mpas_noahmp%smois1_prev(:) > smois_ratio_eps)
+             mpas_noahmp%smois1_ratio_buf(:) = smois(1, mpas_noahmp%its:mpas_noahmp%ite) / mpas_noahmp%smois1_prev(:)
+          elsewhere
+             mpas_noahmp%smois1_ratio_buf(:) = 1.0d0
+          end where
+          mpas_noahmp%smois1_prev(:) = smois(1, mpas_noahmp%its:mpas_noahmp%ite)
+          ! Seed the import buffer with the current value so mesh points the
+          ! inbound WRF-Hydro regrid does not reach (outside its footprint)
+          ! fall back to the unchanged current smois instead of stale data.
+          mpas_noahmp%smois1_imp_buf(:) = smois(1, mpas_noahmp%its:mpas_noahmp%ite)
+       case("smcratio2")
+          where (mpas_noahmp%smois2_prev(:) > smois_ratio_eps)
+             mpas_noahmp%smois2_ratio_buf(:) = smois(2, mpas_noahmp%its:mpas_noahmp%ite) / mpas_noahmp%smois2_prev(:)
+          elsewhere
+             mpas_noahmp%smois2_ratio_buf(:) = 1.0d0
+          end where
+          mpas_noahmp%smois2_prev(:) = smois(2, mpas_noahmp%its:mpas_noahmp%ite)
+          mpas_noahmp%smois2_imp_buf(:) = smois(2, mpas_noahmp%its:mpas_noahmp%ite)
+       case("smcratio3")
+          where (mpas_noahmp%smois3_prev(:) > smois_ratio_eps)
+             mpas_noahmp%smois3_ratio_buf(:) = smois(3, mpas_noahmp%its:mpas_noahmp%ite) / mpas_noahmp%smois3_prev(:)
+          elsewhere
+             mpas_noahmp%smois3_ratio_buf(:) = 1.0d0
+          end where
+          mpas_noahmp%smois3_prev(:) = smois(3, mpas_noahmp%its:mpas_noahmp%ite)
+          mpas_noahmp%smois3_imp_buf(:) = smois(3, mpas_noahmp%its:mpas_noahmp%ite)
+       case("smcratio4")
+          where (mpas_noahmp%smois4_prev(:) > smois_ratio_eps)
+             mpas_noahmp%smois4_ratio_buf(:) = smois(4, mpas_noahmp%its:mpas_noahmp%ite) / mpas_noahmp%smois4_prev(:)
+          elsewhere
+             mpas_noahmp%smois4_ratio_buf(:) = 1.0d0
+          end where
+          mpas_noahmp%smois4_prev(:) = smois(4, mpas_noahmp%its:mpas_noahmp%ite)
+          mpas_noahmp%smois4_imp_buf(:) = smois(4, mpas_noahmp%its:mpas_noahmp%ite)
        case("sh2ox1")
           mpas_noahmp%sh2o1_buf(:) = sh2o(1, mpas_noahmp%its:mpas_noahmp%ite)
        case("sh2ox2")
@@ -358,22 +404,22 @@ contains
        case("stc4")
           tslb(4,mpas_noahmp%its:mpas_noahmp%ite) = &
                mpas_noahmp%tslb(mpas_noahmp%its:mpas_noahmp%ite,4)
-       case("smc1")
+       case("smcret1")
           if (.not. skip_soil_moisture_import) &
              smois(1, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%smois1_buf(mpas_noahmp%its:mpas_noahmp%ite)
-       case("smc2")
+                  mpas_noahmp%smois1_imp_buf(mpas_noahmp%its:mpas_noahmp%ite)
+       case("smcret2")
           if (.not. skip_soil_moisture_import) &
              smois(2, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%smois2_buf(mpas_noahmp%its:mpas_noahmp%ite)
-       case("smc3")
+                  mpas_noahmp%smois2_imp_buf(mpas_noahmp%its:mpas_noahmp%ite)
+       case("smcret3")
           if (.not. skip_soil_moisture_import) &
              smois(3, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%smois3_buf(mpas_noahmp%its:mpas_noahmp%ite)
-       case("smc4")
+                  mpas_noahmp%smois3_imp_buf(mpas_noahmp%its:mpas_noahmp%ite)
+       case("smcret4")
           if (.not. skip_soil_moisture_import) &
              smois(4, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%smois4_buf(mpas_noahmp%its:mpas_noahmp%ite)
+                  mpas_noahmp%smois4_imp_buf(mpas_noahmp%its:mpas_noahmp%ite)
        case("sh2ox1")
           if (.not. skip_soil_moisture_import) &
              sh2o(1, mpas_noahmp%its:mpas_noahmp%ite) = &
@@ -499,8 +545,8 @@ contains
          call NUOPC_Realize(importState, field=import_field, rc=rc)
          if (check(rc, __LINE__, file)) return
          call ESMF_LogWrite("MPAS: importing " // fieldList(n)%st_name, ESMF_LOGMSG_INFO, rc=rc)
-         if (trim(fieldList(n)%st_name) == "smc1" .or. &
-              trim(fieldList(n)%st_name) == "smc") then
+         if (trim(fieldList(n)%st_name) == "smcret1" .or. &
+              trim(fieldList(n)%st_name) == "smcret") then
             mpas_noahmp%smc_import_l = .true.
          else if (trim(fieldList(n)%st_name) == "sh2ox1") then
             mpas_noahmp%sh2o_import_l = .true.
@@ -546,8 +592,8 @@ contains
         call NUOPC_Realize(exportState, field=export_field, rc=rc)
         if (check(rc, __LINE__, file)) return
 
-        if (trim(fieldList(n)%st_name) == "smc1" .or. &
-             trim(fieldList(n)%st_name) == "smc") then
+        if (trim(fieldList(n)%st_name) == "smcratio1" .or. &
+             trim(fieldList(n)%st_name) == "smcratio") then
            mpas_noahmp%smc_export_l = .true.
         end if
         if (trim(fieldList(n)%st_name) == "sh2ox1") then
@@ -694,41 +740,54 @@ contains
 
     ! if (memflg .eq. MEMORY_POINTER) then
       select case (trim(fld_name))
-      case ('smc') ! soil moisture
-         ! field = ESMF_FieldCreate(name=fld_name, grid=grid, &
-         !    farray=domain%smois(:,:,:), gridToFieldMap=(/1,2/), &
-         !   ungriddedLBound=(/1/), ungriddedUBound=(/nlst(did)%nsoil/), &
-         !   indexflag=ESMF_INDEX_DELOCAL, rc=rc)
-         print *, "shape mpas_noahmp smc|smois =", shape(mpas_noahmp%smois)
-         field = ESMF_FieldCreate( &
-              name=fld_name, &
-              farray=mpas_noahmp%smois(:,:), &
-              mesh=mesh, &
-              meshloc=ESMF_MESHLOC_ELEMENT, &
-              indexflag=ESMF_INDEX_DELOCAL, &
-              gridToFieldMap=(/1/), &
-              ungriddedLBound=(/1/), &
-              ungriddedUBound=(/nSoilLevels/), rc=rc)
-         ! indexflag=ESMF_INDEX_GLOBAL, &
-         if (check(rc, __LINE__, file)) return
-      case ('slc') ! liquid soil moisture
-         field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
-              farray=mpas_noahmp%sh2o(:,:), &
-              gridToFieldMap=(/1/), &
-              ungriddedLBound=(/1/), &
-              ungriddedUBound=(/nSoilLevels/), &
-              meshloc=ESMF_MESHLOC_ELEMENT, &
-              indexflag=ESMF_INDEX_DELOCAL, rc=rc)
-         if (check(rc, __LINE__, file)) return
-      case ('stc')
-         field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
-              farray=mpas_noahmp%tslb(:,:), &
-              gridToFieldMap=(/1/), &
-              ungriddedLBound=(/1/), &
-              ungriddedUBound=(/nSoilLevels/), &
-              meshloc=ESMF_MESHLOC_ELEMENT, &
-              indexflag=ESMF_INDEX_DELOCAL, rc=rc)
-         if (check(rc, __LINE__, file)) return
+      !case ('smcratio') ! soil moisture
+      !   ! field = ESMF_FieldCreate(name=fld_name, grid=grid, &
+      !   !    farray=domain%smois(:,:,:), gridToFieldMap=(/1,2/), &
+      !   !   ungriddedLBound=(/1/), ungriddedUBound=(/nlst(did)%nsoil/), &
+      !   !   indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+      !   print *, "shape mpas_noahmp smois =", shape(mpas_noahmp%smois), "field=", fld_name
+      !   field = ESMF_FieldCreate( &
+      !        name=fld_name, &
+      !        farray=mpas_noahmp%smois(:,:)*0.0+1.0, &
+      !        mesh=mesh, &
+      !        meshloc=ESMF_MESHLOC_ELEMENT, &
+      !        indexflag=ESMF_INDEX_DELOCAL, &
+      !        gridToFieldMap=(/1/), &
+      !        ungriddedLBound=(/1/), &
+      !        ungriddedUBound=(/nSoilLevels/), rc=rc)
+      !   ! indexflag=ESMF_INDEX_GLOBAL, &
+      !   if (check(rc, __LINE__, file)) return
+      !case ('smcret') ! soil moisture
+      !   print *, "shape mpas_noahmp smois =", shape(mpas_noahmp%smois), "field=", fld_name
+      !   field = ESMF_FieldCreate( &
+      !        name=fld_name, &
+      !        farray=mpas_noahmp%smois(:,:), &
+      !        mesh=mesh, &
+      !        meshloc=ESMF_MESHLOC_ELEMENT, &
+      !        indexflag=ESMF_INDEX_DELOCAL, &
+      !        gridToFieldMap=(/1/), &
+      !        ungriddedLBound=(/1/), &
+      !        ungriddedUBound=(/nSoilLevels/), rc=rc)
+      !   ! indexflag=ESMF_INDEX_GLOBAL, &
+      !   if (check(rc, __LINE__, file)) return
+      !case ('slc') ! liquid soil moisture
+      !   field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
+      !        farray=mpas_noahmp%sh2o(:,:), &
+      !        gridToFieldMap=(/1/), &
+      !        ungriddedLBound=(/1/), &
+      !        ungriddedUBound=(/nSoilLevels/), &
+      !        meshloc=ESMF_MESHLOC_ELEMENT, &
+      !        indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+      !   if (check(rc, __LINE__, file)) return
+      !case ('stc')
+      !   field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
+      !        farray=mpas_noahmp%tslb(:,:), &
+      !        gridToFieldMap=(/1/), &
+      !        ungriddedLBound=(/1/), &
+      !        ungriddedUBound=(/nSoilLevels/), &
+      !        meshloc=ESMF_MESHLOC_ELEMENT, &
+      !        indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+      !   if (check(rc, __LINE__, file)) return
       case ('sh2ox1')
          block => domain % blocklist
          call mpas_pool_get_subpool(block%structs,'sfc_input', sfc_input)
@@ -773,18 +832,29 @@ contains
               farray=mpas_noahmp%sh2o4_buf(:), &
               indexflag=ESMF_INDEX_DELOCAL, rc=rc)
          if (check(rc, __LINE__, file)) return
-      case ('smc1')
+      case ('smcratio1')
+         print *, "shape mpas_noahmp smois =", shape(mpas_noahmp%smois1_ratio_buf), "field=", fld_name
+         ! Export-only: MPAS -> hydro ratio.
          block => domain % blocklist
          call mpas_pool_get_subpool(block%structs,'sfc_input', sfc_input)
          call mpas_pool_get_array(sfc_input,'smois', smois )
-         ! field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
-         !      meshloc=ESMF_MESHLOC_ELEMENT, &
-         !      farray=smois(1, mpas_noahmp%its:mpas_noahmp%ite), & ! TESTING
-         !      indexflag=ESMF_INDEX_DELOCAL, rc=rc)
-         mpas_noahmp%smois1_buf(:) = smois(1, mpas_noahmp%its:mpas_noahmp%ite)
+         mpas_noahmp%smois1_ratio_buf(:) = smois(1, mpas_noahmp%its:mpas_noahmp%ite)*0.0+1.0
+         ! Seed with the real smois initial condition, not 0, so the very
+         ! first ratio computed in update_export_fields_after_advance is
+         ! meaningful rather than relying on a first-call special case.
+         mpas_noahmp%smois1_prev(:) = smois(1, mpas_noahmp%its:mpas_noahmp%ite)
          field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
               meshloc=ESMF_MESHLOC_ELEMENT, &
-              farray=mpas_noahmp%smois1_buf(:), &
+              farray=mpas_noahmp%smois1_ratio_buf(:), &
+              indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+         if (check(rc, __LINE__, file)) return
+      case ('smcret1')
+         print *, "shape mpas_noahmp smois =", shape(mpas_noahmp%smois1_imp_buf), "field=", fld_name
+         ! Import-only: hydro -> MPAS real soil moisture. Distinct name and
+         ! buffer from smc1 (export/ratio) so the two directions never alias.
+         field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
+              meshloc=ESMF_MESHLOC_ELEMENT, &
+              farray=mpas_noahmp%smois1_imp_buf(:), &
               indexflag=ESMF_INDEX_DELOCAL, rc=rc)
          if (check(rc, __LINE__, file)) return
 
@@ -832,7 +902,7 @@ contains
               ! farray=mpas_noahmp%smois_import(mpas_noahmp%its:mpas_noahmp%ite, 1), & ! WORKS
          if (check(rc, __LINE__, file)) return
          ! stop "investigating"
-      case ('smc2')
+      case ('smcratio2')
          block => domain % blocklist
          call mpas_pool_get_subpool(block%structs,'sfc_input', sfc_input)
          call mpas_pool_get_array(sfc_input,'smois', smois )
@@ -841,10 +911,17 @@ contains
          !      farray=smois(2, mpas_noahmp%its:mpas_noahmp%ite), & ! TESTING
          !      indexflag=ESMF_INDEX_DELOCAL, rc=rc)
          ! if (check(rc, __LINE__, file)) return
-         mpas_noahmp%smois2_buf(:) = smois(2, mpas_noahmp%its:mpas_noahmp%ite)
+         mpas_noahmp%smois2_ratio_buf(:) = smois(2, mpas_noahmp%its:mpas_noahmp%ite)*0.0+1.0
+         mpas_noahmp%smois2_prev(:) = smois(2, mpas_noahmp%its:mpas_noahmp%ite)
          field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
               meshloc=ESMF_MESHLOC_ELEMENT, &
-              farray=mpas_noahmp%smois2_buf(:), &
+              farray=mpas_noahmp%smois2_ratio_buf(:), &
+              indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+         if (check(rc, __LINE__, file)) return
+      case ('smcret2')
+         field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
+              meshloc=ESMF_MESHLOC_ELEMENT, &
+              farray=mpas_noahmp%smois2_imp_buf(:), &
               indexflag=ESMF_INDEX_DELOCAL, rc=rc)
          if (check(rc, __LINE__, file)) return
 
@@ -870,7 +947,7 @@ contains
          !      ! farray=smois_sfc2(mpas_noahmp%its:mpas_noahmp%ite), &
          !      indexflag=ESMF_INDEX_DELOCAL, rc=rc)
          ! if (check(rc, __LINE__, file)) return
-      case ('smc3')
+      case ('smcratio3')
          block => domain % blocklist
          call mpas_pool_get_subpool(block%structs,'sfc_input', sfc_input)
          call mpas_pool_get_array(sfc_input,'smois', smois )
@@ -879,10 +956,17 @@ contains
          !      farray=smois(3, mpas_noahmp%its:mpas_noahmp%ite), & ! TESTING
          !      indexflag=ESMF_INDEX_DELOCAL, rc=rc)
          ! if (check(rc, __LINE__, file)) return
-         mpas_noahmp%smois3_buf(:) = smois(3, mpas_noahmp%its:mpas_noahmp%ite)
+         mpas_noahmp%smois3_ratio_buf(:) = smois(3, mpas_noahmp%its:mpas_noahmp%ite)*0.0+1.0
+         mpas_noahmp%smois3_prev(:) = smois(3, mpas_noahmp%its:mpas_noahmp%ite)
          field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
               meshloc=ESMF_MESHLOC_ELEMENT, &
-              farray=mpas_noahmp%smois3_buf(:), &
+              farray=mpas_noahmp%smois3_ratio_buf(:), &
+              indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+         if (check(rc, __LINE__, file)) return
+      case ('smcret3')
+         field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
+              meshloc=ESMF_MESHLOC_ELEMENT, &
+              farray=mpas_noahmp%smois3_imp_buf(:), &
               indexflag=ESMF_INDEX_DELOCAL, rc=rc)
          if (check(rc, __LINE__, file)) return
 
@@ -907,7 +991,7 @@ contains
          !      ! farray=smois_sfc3(mpas_noahmp%its:mpas_noahmp%ite), &
          !      indexflag=ESMF_INDEX_DELOCAL, rc=rc)
          ! if (check(rc, __LINE__, file)) return
-      case ('smc4')
+      case ('smcratio4')
          block => domain % blocklist
          call mpas_pool_get_subpool(block%structs,'sfc_input', sfc_input)
          call mpas_pool_get_array(sfc_input,'smois', smois )
@@ -916,10 +1000,17 @@ contains
          !      farray=smois(4, mpas_noahmp%its:mpas_noahmp%ite), & ! TESTING
          !      indexflag=ESMF_INDEX_DELOCAL, rc=rc)
          ! if (check(rc, __LINE__, file)) return
-         mpas_noahmp%smois4_buf(:) = smois(4, mpas_noahmp%its:mpas_noahmp%ite)
+         mpas_noahmp%smois4_ratio_buf(:) = smois(4, mpas_noahmp%its:mpas_noahmp%ite)*0.0+1.0
+         mpas_noahmp%smois4_prev(:) = smois(4, mpas_noahmp%its:mpas_noahmp%ite)
          field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
               meshloc=ESMF_MESHLOC_ELEMENT, &
-              farray=mpas_noahmp%smois4_buf(:), &
+              farray=mpas_noahmp%smois4_ratio_buf(:), &
+              indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+         if (check(rc, __LINE__, file)) return
+      case ('smcret4')
+         field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
+              meshloc=ESMF_MESHLOC_ELEMENT, &
+              farray=mpas_noahmp%smois4_imp_buf(:), &
               indexflag=ESMF_INDEX_DELOCAL, rc=rc)
          if (check(rc, __LINE__, file)) return
 
@@ -1022,8 +1113,8 @@ contains
               farray=mpas_noahmp%soldrain, &
               indexflag=ESMF_INDEX_DELOCAL, rc=rc)
          if (check(rc, __LINE__, file)) return
-      case ('sfcrunoff')
-         stop "implement sfcrunoff in mpas_fields.f90"
+      !case ('sfcrunoff')
+      !   stop "implement sfcrunoff in mpas_fields.f90"
          ! print *, "sfcrunoff allocated: ", allocated(mpas_noahmp%sfcrunoff_import)
          ! print *, "sfcrunoff shape: ", shape(mpas_noahmp%sfcrunoff_import)
 
@@ -1044,13 +1135,13 @@ contains
          !      ! farray=mpas_noahmp%sfcrunoff_import(mpas_noahmp%its:mpas_noahmp%ite), & ! WORKS
          !      ! farray=sfcrunoff(mpas_noahmp%its:mpas_noahmp%ite), & ! TESTING
          !      indexflag=ESMF_INDEX_DELOCAL, rc=rc)
-         if (check(rc, __LINE__, file)) return
-      case ('udrunoff')
-         field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
-              meshloc=ESMF_MESHLOC_ELEMENT, &
-              farray=mpas_noahmp%udrunoff(:), &
-              indexflag=ESMF_INDEX_DELOCAL, rc=rc)
-         if (check(rc, __LINE__, file)) return
+      !   if (check(rc, __LINE__, file)) return
+      !case ('udrunoff')
+      !   field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
+      !        meshloc=ESMF_MESHLOC_ELEMENT, &
+      !        farray=mpas_noahmp%udrunoff(:), &
+      !        indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+      !   if (check(rc, __LINE__, file)) return
       case default
          call ESMF_LogSetError(ESMF_FAILURE, &
               msg="Field hookup missing: "//trim(fld_name), &

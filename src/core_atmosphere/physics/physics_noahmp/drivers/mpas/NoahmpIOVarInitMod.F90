@@ -458,10 +458,18 @@ contains
     if ( .not. allocated (NoahmpIO%infxsrt)   ) allocate ( NoahmpIO%infxsrt    (its:ite) )
     if ( .not. allocated (NoahmpIO%sfcheadrt) ) allocate ( NoahmpIO%sfcheadrt  (its:ite) )
     if ( .not. allocated (NoahmpIO%sfcheadrt_buf) ) allocate ( NoahmpIO%sfcheadrt_buf (its:ite) )
-    if ( .not. allocated (NoahmpIO%smois1_buf)) allocate ( NoahmpIO%smois1_buf(its:ite) )
-    if ( .not. allocated (NoahmpIO%smois2_buf)) allocate ( NoahmpIO%smois2_buf(its:ite) )
-    if ( .not. allocated (NoahmpIO%smois3_buf)) allocate ( NoahmpIO%smois3_buf(its:ite) )
-    if ( .not. allocated (NoahmpIO%smois4_buf)) allocate ( NoahmpIO%smois4_buf(its:ite) )
+    if ( .not. allocated (NoahmpIO%smois1_ratio_buf)) allocate ( NoahmpIO%smois1_ratio_buf(its:ite) )
+    if ( .not. allocated (NoahmpIO%smois2_ratio_buf)) allocate ( NoahmpIO%smois2_ratio_buf(its:ite) )
+    if ( .not. allocated (NoahmpIO%smois3_ratio_buf)) allocate ( NoahmpIO%smois3_ratio_buf(its:ite) )
+    if ( .not. allocated (NoahmpIO%smois4_ratio_buf)) allocate ( NoahmpIO%smois4_ratio_buf(its:ite) )
+    if ( .not. allocated (NoahmpIO%smois1_prev)) allocate ( NoahmpIO%smois1_prev(its:ite) )
+    if ( .not. allocated (NoahmpIO%smois2_prev)) allocate ( NoahmpIO%smois2_prev(its:ite) )
+    if ( .not. allocated (NoahmpIO%smois3_prev)) allocate ( NoahmpIO%smois3_prev(its:ite) )
+    if ( .not. allocated (NoahmpIO%smois4_prev)) allocate ( NoahmpIO%smois4_prev(its:ite) )
+    if ( .not. allocated (NoahmpIO%smois1_imp_buf)) allocate ( NoahmpIO%smois1_imp_buf(its:ite) )
+    if ( .not. allocated (NoahmpIO%smois2_imp_buf)) allocate ( NoahmpIO%smois2_imp_buf(its:ite) )
+    if ( .not. allocated (NoahmpIO%smois3_imp_buf)) allocate ( NoahmpIO%smois3_imp_buf(its:ite) )
+    if ( .not. allocated (NoahmpIO%smois4_imp_buf)) allocate ( NoahmpIO%smois4_imp_buf(its:ite) )
     if ( .not. allocated (NoahmpIO%sh2o1_buf))  allocate ( NoahmpIO%sh2o1_buf(its:ite) )
     if ( .not. allocated (NoahmpIO%sh2o2_buf))  allocate ( NoahmpIO%sh2o2_buf(its:ite) )
     if ( .not. allocated (NoahmpIO%sh2o3_buf))  allocate ( NoahmpIO%sh2o3_buf(its:ite) )
@@ -850,10 +858,18 @@ contains
     NoahmpIO%calculate_soil    = .false.  ! index for if do soil process
 
 #ifdef WRF_HYDRO
-    NoahmpIO%smois1_buf      = 0.0
-    NoahmpIO%smois2_buf      = 0.0
-    NoahmpIO%smois3_buf      = 0.0
-    NoahmpIO%smois4_buf      = 0.0
+    NoahmpIO%smois1_ratio_buf = 1.0
+    NoahmpIO%smois2_ratio_buf = 1.0
+    NoahmpIO%smois3_ratio_buf = 1.0
+    NoahmpIO%smois4_ratio_buf = 1.0
+    NoahmpIO%smois1_prev     = 0.0
+    NoahmpIO%smois2_prev     = 0.0
+    NoahmpIO%smois3_prev     = 0.0
+    NoahmpIO%smois4_prev     = 0.0
+    NoahmpIO%smois1_imp_buf  = 0.0
+    NoahmpIO%smois2_imp_buf  = 0.0
+    NoahmpIO%smois3_imp_buf  = 0.0
+    NoahmpIO%smois4_imp_buf  = 0.0
     NoahmpIO%sh2o1_buf       = 0.0
     NoahmpIO%sh2o2_buf       = 0.0
     NoahmpIO%sh2o3_buf       = 0.0

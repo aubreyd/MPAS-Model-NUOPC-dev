@@ -112,10 +112,21 @@ module NoahmpIOVarType
     logical :: smc_export_l = .false.
     logical :: sh2o_import_l = .false.
     logical :: sh2o_export_l = .false.
-    real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois1_buf
-    real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois2_buf
-    real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois3_buf
-    real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois4_buf
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois1_ratio_buf
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois2_ratio_buf
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois3_ratio_buf
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois4_ratio_buf
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois1_prev        ! smois layer 1 from previous export
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois2_prev        ! smois layer 2 from previous export
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois3_prev        ! smois layer 3 from previous export
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois4_prev        ! smois layer 4 from previous export
+    ! Separate buffers back the smcN import field (data returned from WRF-Hydro),
+    ! since the smcN export field now holds a ratio rather than raw smois and the
+    ! two directions can no longer share memory.
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois1_imp_buf
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois2_imp_buf
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois3_imp_buf
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois4_imp_buf
     real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o1_buf
     real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o2_buf
     real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o3_buf
