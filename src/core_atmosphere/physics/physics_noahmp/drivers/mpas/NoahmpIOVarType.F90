@@ -127,10 +127,22 @@ module NoahmpIOVarType
     real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois2_imp_buf
     real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois3_imp_buf
     real(kind=kind_noahmp), allocatable, dimension(:)      ::  smois4_imp_buf
-    real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o1_buf
-    real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o2_buf
-    real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o3_buf
-    real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o4_buf
+    ! sh2o ratio exchange, mirrors the smois1-4 ratio/prev/imp_buf triplet
+    ! above: sh2oN_ratio_buf carries the current/previous sh2o ratio exported
+    ! to hydro, sh2oN_prev holds the previous-step sh2o used to compute it,
+    ! and sh2oN_imp_buf holds the real sh2o value returned from hydro.
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o1_ratio_buf
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o2_ratio_buf
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o3_ratio_buf
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o4_ratio_buf
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o1_prev
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o2_prev
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o3_prev
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o4_prev
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o1_imp_buf
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o2_imp_buf
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o3_imp_buf
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o4_imp_buf
 
     real(kind=kind_noahmp), allocatable, dimension(:)      ::   soldrain           ! soil drainage
     real(kind=kind_noahmp), allocatable, dimension(:)      ::   qtiledrain         ! tile drainage

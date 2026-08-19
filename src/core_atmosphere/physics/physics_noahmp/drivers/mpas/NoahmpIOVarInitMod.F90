@@ -470,10 +470,18 @@ contains
     if ( .not. allocated (NoahmpIO%smois2_imp_buf)) allocate ( NoahmpIO%smois2_imp_buf(its:ite) )
     if ( .not. allocated (NoahmpIO%smois3_imp_buf)) allocate ( NoahmpIO%smois3_imp_buf(its:ite) )
     if ( .not. allocated (NoahmpIO%smois4_imp_buf)) allocate ( NoahmpIO%smois4_imp_buf(its:ite) )
-    if ( .not. allocated (NoahmpIO%sh2o1_buf))  allocate ( NoahmpIO%sh2o1_buf(its:ite) )
-    if ( .not. allocated (NoahmpIO%sh2o2_buf))  allocate ( NoahmpIO%sh2o2_buf(its:ite) )
-    if ( .not. allocated (NoahmpIO%sh2o3_buf))  allocate ( NoahmpIO%sh2o3_buf(its:ite) )
-    if ( .not. allocated (NoahmpIO%sh2o4_buf))  allocate ( NoahmpIO%sh2o4_buf(its:ite) )
+    if ( .not. allocated (NoahmpIO%sh2o1_ratio_buf)) allocate ( NoahmpIO%sh2o1_ratio_buf(its:ite) )
+    if ( .not. allocated (NoahmpIO%sh2o2_ratio_buf)) allocate ( NoahmpIO%sh2o2_ratio_buf(its:ite) )
+    if ( .not. allocated (NoahmpIO%sh2o3_ratio_buf)) allocate ( NoahmpIO%sh2o3_ratio_buf(its:ite) )
+    if ( .not. allocated (NoahmpIO%sh2o4_ratio_buf)) allocate ( NoahmpIO%sh2o4_ratio_buf(its:ite) )
+    if ( .not. allocated (NoahmpIO%sh2o1_prev)) allocate ( NoahmpIO%sh2o1_prev(its:ite) )
+    if ( .not. allocated (NoahmpIO%sh2o2_prev)) allocate ( NoahmpIO%sh2o2_prev(its:ite) )
+    if ( .not. allocated (NoahmpIO%sh2o3_prev)) allocate ( NoahmpIO%sh2o3_prev(its:ite) )
+    if ( .not. allocated (NoahmpIO%sh2o4_prev)) allocate ( NoahmpIO%sh2o4_prev(its:ite) )
+    if ( .not. allocated (NoahmpIO%sh2o1_imp_buf)) allocate ( NoahmpIO%sh2o1_imp_buf(its:ite) )
+    if ( .not. allocated (NoahmpIO%sh2o2_imp_buf)) allocate ( NoahmpIO%sh2o2_imp_buf(its:ite) )
+    if ( .not. allocated (NoahmpIO%sh2o3_imp_buf)) allocate ( NoahmpIO%sh2o3_imp_buf(its:ite) )
+    if ( .not. allocated (NoahmpIO%sh2o4_imp_buf)) allocate ( NoahmpIO%sh2o4_imp_buf(its:ite) )
     if ( .not. allocated (NoahmpIO%soldrain)  ) allocate ( NoahmpIO%soldrain   (its:ite) )
     if ( .not. allocated (NoahmpIO%qtiledrain)) allocate ( NoahmpIO%qtiledrain (its:ite) )
     if ( .not. allocated (NoahmpIO%zwatble2d) ) allocate ( NoahmpIO%zwatble2d  (its:ite) )
@@ -870,10 +878,18 @@ contains
     NoahmpIO%smois2_imp_buf  = 0.0
     NoahmpIO%smois3_imp_buf  = 0.0
     NoahmpIO%smois4_imp_buf  = 0.0
-    NoahmpIO%sh2o1_buf       = 0.0
-    NoahmpIO%sh2o2_buf       = 0.0
-    NoahmpIO%sh2o3_buf       = 0.0
-    NoahmpIO%sh2o4_buf       = 0.0
+    NoahmpIO%sh2o1_ratio_buf = 1.0
+    NoahmpIO%sh2o2_ratio_buf = 1.0
+    NoahmpIO%sh2o3_ratio_buf = 1.0
+    NoahmpIO%sh2o4_ratio_buf = 1.0
+    NoahmpIO%sh2o1_prev      = 0.0
+    NoahmpIO%sh2o2_prev      = 0.0
+    NoahmpIO%sh2o3_prev      = 0.0
+    NoahmpIO%sh2o4_prev      = 0.0
+    NoahmpIO%sh2o1_imp_buf   = 0.0
+    NoahmpIO%sh2o2_imp_buf   = 0.0
+    NoahmpIO%sh2o3_imp_buf   = 0.0
+    NoahmpIO%sh2o4_imp_buf   = 0.0
 
     NoahmpIO%infxsrt         = 0.0
     NoahmpIO%sfcheadrt       = 0.0

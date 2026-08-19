@@ -93,14 +93,28 @@ contains
       !  IMPORT_F, TMP_EXPORT_T, 0.20d0), &
       !add_field("inst_soil_temperature","stc", "K", &
       !  IMPORT_F, EXPORT_F, 288.d0), &
-      add_field("liquid_fraction_of_soil_moisture_layer_1","sh2ox1", "m3 m-3", &
-        IMPORT_T, EXPORT_T, 0.20d0), &
-      add_field("liquid_fraction_of_soil_moisture_layer_2","sh2ox2", "m3 m-3", &
-        IMPORT_T, EXPORT_T, 0.20d0), &
-      add_field("liquid_fraction_of_soil_moisture_layer_3","sh2ox3", "m3 m-3", &
-        IMPORT_T, EXPORT_T, 0.20d0), &
-      add_field("liquid_fraction_of_soil_moisture_layer_4","sh2ox4", "m3 m-3", &
-        IMPORT_T, EXPORT_T, 0.20d0), &
+      ! MPAS -> hydro leg: export-only, carries the current/previous sh2o
+      ! ratio (see update_export_fields_after_advance), mirroring the
+      ! smcratio1-4 pattern below.
+      add_field("soil_liquid_fraction_ratio_layer_1","sh2oratio1", "-", &
+        IMPORT_F, EXPORT_T, 1.0d0), &
+      add_field("soil_liquid_fraction_ratio_layer_2","sh2oratio2", "-", &
+        IMPORT_F, EXPORT_T, 1.0d0), &
+      add_field("soil_liquid_fraction_ratio_layer_3","sh2oratio3", "-", &
+        IMPORT_F, EXPORT_T, 1.0d0), &
+      add_field("soil_liquid_fraction_ratio_layer_4","sh2oratio4", "-", &
+        IMPORT_F, EXPORT_T, 1.0d0), &
+      ! hydro -> MPAS leg: import-only, carries WRF-Hydro's actual (real,
+      ! not ratio) sh2o. Distinct name/standard name from sh2ox1-4 so the
+      ! two directions never share a field or its backing memory.
+      add_field("liquid_fraction_of_soil_moisture_layer_1_returned","sh2oret1", "m3 m-3", &
+        IMPORT_T, EXPORT_F, 0.20d0), &
+      add_field("liquid_fraction_of_soil_moisture_layer_2_returned","sh2oret2", "m3 m-3", &
+        IMPORT_T, EXPORT_F, 0.20d0), &
+      add_field("liquid_fraction_of_soil_moisture_layer_3_returned","sh2oret3", "m3 m-3", &
+        IMPORT_T, EXPORT_F, 0.20d0), &
+      add_field("liquid_fraction_of_soil_moisture_layer_4_returned","sh2oret4", "m3 m-3", &
+        IMPORT_T, EXPORT_F, 0.20d0), &
       ! MPAS -> hydro leg: export-only, carries the current/previous smois
       ! ratio (see update_export_fields_after_advance).
       add_field("soil_moisture_ratio_layer_1","smcratio1", "-", &
@@ -290,7 +304,29 @@ contains
           elsewhere
              mpas_noahmp%smois1_ratio_buf(:) = 1.0d0
           end where
-          mpas_noahmp%smois1_prev(:) = smois(1, mpas_noahmp%its:mpas_noahmp%ite)
+          print *, "ADCHECK_MPAS: smois1_cur min/max/mean=", &
+               minval(smois(1, mpas_noahmp%its:mpas_noahmp%ite)), &
+               maxval(smois(1, mpas_noahmp%its:mpas_noahmp%ite)), &
+               sum(smois(1, mpas_noahmp%its:mpas_noahmp%ite))/size(smois(1, mpas_noahmp%its:mpas_noahmp%ite))
+          print *, "ADCHECK_MPAS: smois1_cur 1 1000=", &
+               smois(1, 1), smois(1, 1000)
+          print *, "ADCHECK_MPAS: smois1_prev min/max/mean=", &
+               minval(mpas_noahmp%smois1_prev(:)), maxval(mpas_noahmp%smois1_prev(:)), &
+               sum(mpas_noahmp%smois1_prev(:))/size(mpas_noahmp%smois1_prev(:))
+          print *, "ADCHECK_MPAS: smois1_prev 1 1000=", &
+               mpas_noahmp%smois1_prev(1), mpas_noahmp%smois1_prev(1000)
+          print *, "ADCHECK_MPAS: smois1_ratio_buf min/max/mean=", &
+               minval(mpas_noahmp%smois1_ratio_buf(:)), maxval(mpas_noahmp%smois1_ratio_buf(:)), &
+               sum(mpas_noahmp%smois1_ratio_buf(:))/size(mpas_noahmp%smois1_ratio_buf(:))
+          print *, "ADCHECK_MPAS: smois1_ratio_buf 1 1000=", &
+               mpas_noahmp%smois1_ratio_buf(1), mpas_noahmp%smois1_ratio_buf(1000)
+          ! smois1_prev is now snapshotted before MPAS's own physics runs
+          ! this cycle (see snapshot_smois_sh2o_before_physics, called from
+          ! mpas_atm_nuopc.F90 right before atm_core_run_advance) rather than
+          ! carried over from the end of the last export. Updating it here
+          ! would make the ratio measure WRF-Hydro's own smcret feedback
+          ! instead of MPAS's physics change, creating a runaway feedback
+          ! loop between smcratio (MPAS->hydro) and smcret (hydro->MPAS).
           ! Seed the import buffer with the current value so mesh points the
           ! inbound WRF-Hydro regrid does not reach (outside its footprint)
           ! fall back to the unchanged current smois instead of stale data.
@@ -301,7 +337,6 @@ contains
           elsewhere
              mpas_noahmp%smois2_ratio_buf(:) = 1.0d0
           end where
-          mpas_noahmp%smois2_prev(:) = smois(2, mpas_noahmp%its:mpas_noahmp%ite)
           mpas_noahmp%smois2_imp_buf(:) = smois(2, mpas_noahmp%its:mpas_noahmp%ite)
        case("smcratio3")
           where (mpas_noahmp%smois3_prev(:) > smois_ratio_eps)
@@ -309,7 +344,6 @@ contains
           elsewhere
              mpas_noahmp%smois3_ratio_buf(:) = 1.0d0
           end where
-          mpas_noahmp%smois3_prev(:) = smois(3, mpas_noahmp%its:mpas_noahmp%ite)
           mpas_noahmp%smois3_imp_buf(:) = smois(3, mpas_noahmp%its:mpas_noahmp%ite)
        case("smcratio4")
           where (mpas_noahmp%smois4_prev(:) > smois_ratio_eps)
@@ -317,16 +351,52 @@ contains
           elsewhere
              mpas_noahmp%smois4_ratio_buf(:) = 1.0d0
           end where
-          mpas_noahmp%smois4_prev(:) = smois(4, mpas_noahmp%its:mpas_noahmp%ite)
           mpas_noahmp%smois4_imp_buf(:) = smois(4, mpas_noahmp%its:mpas_noahmp%ite)
-       case("sh2ox1")
-          mpas_noahmp%sh2o1_buf(:) = sh2o(1, mpas_noahmp%its:mpas_noahmp%ite)
-       case("sh2ox2")
-          mpas_noahmp%sh2o2_buf(:) = sh2o(2, mpas_noahmp%its:mpas_noahmp%ite)
-       case("sh2ox3")
-          mpas_noahmp%sh2o3_buf(:) = sh2o(3, mpas_noahmp%its:mpas_noahmp%ite)
-       case("sh2ox4")
-          mpas_noahmp%sh2o4_buf(:) = sh2o(4, mpas_noahmp%its:mpas_noahmp%ite)
+       case("sh2oratio1")
+          ! Export the ratio of current to previous sh2o rather than the raw
+          ! value, mirroring smcratio1 above. sh2o1_prev is seeded with the
+          ! real sh2o initial condition in field_create.
+          where (mpas_noahmp%sh2o1_prev(:) > smois_ratio_eps)
+             mpas_noahmp%sh2o1_ratio_buf(:) = sh2o(1, mpas_noahmp%its:mpas_noahmp%ite) / mpas_noahmp%sh2o1_prev(:)
+          elsewhere
+             mpas_noahmp%sh2o1_ratio_buf(:) = 1.0d0
+          end where
+          print *, "ADCHECK_MPAS: sh2o1_cur min/max/mean=", &
+               minval(sh2o(1, mpas_noahmp%its:mpas_noahmp%ite)), &
+               maxval(sh2o(1, mpas_noahmp%its:mpas_noahmp%ite)), &
+               sum(sh2o(1, mpas_noahmp%its:mpas_noahmp%ite))/size(sh2o(1, mpas_noahmp%its:mpas_noahmp%ite))
+          print *, "ADCHECK_MPAS: sh2o1_prev min/max/mean=", &
+               minval(mpas_noahmp%sh2o1_prev(:)), maxval(mpas_noahmp%sh2o1_prev(:)), &
+               sum(mpas_noahmp%sh2o1_prev(:))/size(mpas_noahmp%sh2o1_prev(:))
+          print *, "ADCHECK_MPAS: sh2o1_ratio_buf min/max/mean=", &
+               minval(mpas_noahmp%sh2o1_ratio_buf(:)), maxval(mpas_noahmp%sh2o1_ratio_buf(:)), &
+               sum(mpas_noahmp%sh2o1_ratio_buf(:))/size(mpas_noahmp%sh2o1_ratio_buf(:))
+          ! sh2o1_prev is snapshotted before physics; see comment on smois1_prev above.
+          mpas_noahmp%sh2o1_imp_buf(:) = sh2o(1, mpas_noahmp%its:mpas_noahmp%ite)
+          print *, "ADCHECK_MPAS: sh2o1_imp_buf min/max/mean=", &
+               minval(mpas_noahmp%sh2o1_imp_buf(:)), maxval(mpas_noahmp%sh2o1_imp_buf(:)), &
+               sum(mpas_noahmp%sh2o1_imp_buf(:))/size(mpas_noahmp%sh2o1_imp_buf(:))
+       case("sh2oratio2")
+          where (mpas_noahmp%sh2o2_prev(:) > smois_ratio_eps)
+             mpas_noahmp%sh2o2_ratio_buf(:) = sh2o(2, mpas_noahmp%its:mpas_noahmp%ite) / mpas_noahmp%sh2o2_prev(:)
+          elsewhere
+             mpas_noahmp%sh2o2_ratio_buf(:) = 1.0d0
+          end where
+          mpas_noahmp%sh2o2_imp_buf(:) = sh2o(2, mpas_noahmp%its:mpas_noahmp%ite)
+       case("sh2oratio3")
+          where (mpas_noahmp%sh2o3_prev(:) > smois_ratio_eps)
+             mpas_noahmp%sh2o3_ratio_buf(:) = sh2o(3, mpas_noahmp%its:mpas_noahmp%ite) / mpas_noahmp%sh2o3_prev(:)
+          elsewhere
+             mpas_noahmp%sh2o3_ratio_buf(:) = 1.0d0
+          end where
+          mpas_noahmp%sh2o3_imp_buf(:) = sh2o(3, mpas_noahmp%its:mpas_noahmp%ite)
+       case("sh2oratio4")
+          where (mpas_noahmp%sh2o4_prev(:) > smois_ratio_eps)
+             mpas_noahmp%sh2o4_ratio_buf(:) = sh2o(4, mpas_noahmp%its:mpas_noahmp%ite) / mpas_noahmp%sh2o4_prev(:)
+          elsewhere
+             mpas_noahmp%sh2o4_ratio_buf(:) = 1.0d0
+          end where
+          mpas_noahmp%sh2o4_imp_buf(:) = sh2o(4, mpas_noahmp%its:mpas_noahmp%ite)
        end select
     end do
     ! print *, "====="
@@ -343,6 +413,47 @@ contains
 
   end subroutine update_export_fields_after_advance
 
+  subroutine snapshot_smois_sh2o_before_physics(domain)
+    ! Snapshot smois/sh2o into the *_prev buffers right before MPAS's own
+    ! physics (atm_core_run_advance) runs this cycle -- called unconditionally
+    ! from mpas_atm_nuopc.F90, after any smcret1-4/sh2oret1-4 import has
+    ! already been applied (or, on the very first cycle, skipped) but before
+    ! MPAS's physics advances the state.
+    !
+    ! update_export_fields_after_advance then computes the smcratio/sh2oratio
+    ! export as (smois/sh2o after this cycle's physics) / (this snapshot),
+    ! which measures only MPAS's own physics-driven change this cycle. This
+    ! snapshot must NOT be taken after physics/export (i.e. must not be a
+    ! carryover from the previous cycle's post-export state), because the
+    ! *_imp_buf fields carrying smcret/sh2oret data back from WRF-Hydro are
+    ! imported into smois/sh2o before physics runs -- computing the ratio
+    ! against a prior post-export value would then measure WRF-Hydro's own
+    ! smc/sh2o change (echoed back via smcret/sh2oret) rather than MPAS's
+    ! physics, creating a self-reinforcing feedback loop between smcratio
+    ! (MPAS -> hydro) and smcret (hydro -> MPAS) that runs away over time.
+    use mpas_atmphys_vars, only: mpas_noahmp
+    use mpas_pool_routines, only: mpas_pool_get_array, mpas_pool_get_subpool
+    type(domain_type), intent(in) :: domain
+
+    type(mpas_pool_type), pointer :: sfc_input
+    type(block_type), pointer :: block_l
+    real(kind=RKIND), dimension(:,:), pointer :: smois, sh2o
+
+    block_l => domain % blocklist
+    call mpas_pool_get_subpool(block_l%structs, 'sfc_input', sfc_input)
+    call mpas_pool_get_array(sfc_input, 'smois', smois)
+    call mpas_pool_get_array(sfc_input, 'sh2o', sh2o)
+
+    mpas_noahmp%smois1_prev(:) = smois(1, mpas_noahmp%its:mpas_noahmp%ite)
+    mpas_noahmp%smois2_prev(:) = smois(2, mpas_noahmp%its:mpas_noahmp%ite)
+    mpas_noahmp%smois3_prev(:) = smois(3, mpas_noahmp%its:mpas_noahmp%ite)
+    mpas_noahmp%smois4_prev(:) = smois(4, mpas_noahmp%its:mpas_noahmp%ite)
+    mpas_noahmp%sh2o1_prev(:) = sh2o(1, mpas_noahmp%its:mpas_noahmp%ite)
+    mpas_noahmp%sh2o2_prev(:) = sh2o(2, mpas_noahmp%its:mpas_noahmp%ite)
+    mpas_noahmp%sh2o3_prev(:) = sh2o(3, mpas_noahmp%its:mpas_noahmp%ite)
+    mpas_noahmp%sh2o4_prev(:) = sh2o(4, mpas_noahmp%its:mpas_noahmp%ite)
+  end subroutine snapshot_smois_sh2o_before_physics
+
   subroutine update_import_fields_before_advance(model, domain, diag_physics)
     use mpas_atmphys_vars, only: mpas_noahmp
     use mpas_pool_routines, only: mpas_pool_get_array, mpas_pool_get_subpool
@@ -357,6 +468,13 @@ contains
     real(kind=RKIND), dimension(:,:), pointer :: smois, sh2o, tslb
     integer :: rc, n
     logical :: skip_soil_moisture_import
+    ! Sentinel WRF-Hydro seeds its mesh fields with wherever a cell falls
+    ! outside its grid footprint (see field_create_mesh in
+    ! WRFHydro_NUOPC_Fields.F90). -9999.0, not that file's ESMF_MISSING_VALUE
+    ! (9.99e20): this file has no visibility into that WRFHydro-local macro,
+    ! and -9999.0 survives an exact round-trip through RKIND (single
+    ! precision in this build) unchanged, unlike 9.99e20.
+    real(kind=RKIND), parameter :: coupling_missing_value = -9999.0
 
     block_l => domain % blocklist
     call mpas_pool_get_subpool(block_l%structs, 'sfc_input', sfc_input)
@@ -405,37 +523,82 @@ contains
           tslb(4,mpas_noahmp%its:mpas_noahmp%ite) = &
                mpas_noahmp%tslb(mpas_noahmp%its:mpas_noahmp%ite,4)
        case("smcret1")
-          if (.not. skip_soil_moisture_import) &
-             smois(1, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%smois1_imp_buf(mpas_noahmp%its:mpas_noahmp%ite)
+          ! smois1_imp_buf carries coupling_missing_value (seeded in
+          ! field_create_mesh, WRFHydro_NUOPC_Fields.F90) wherever this MPAS
+          ! cell falls outside the WRF-Hydro grid footprint -- only overwrite
+          ! smois where WRF-Hydro actually returned real data, leaving MPAS's own
+          ! prognostic value untouched elsewhere.
+          print *, "ADCHECK_MPAS: smois1 pre-update min/max/mean=", &
+               minval(smois(1, mpas_noahmp%its:mpas_noahmp%ite)), &
+               maxval(smois(1, mpas_noahmp%its:mpas_noahmp%ite)), &
+               sum(smois(1, mpas_noahmp%its:mpas_noahmp%ite))/size(smois(1, mpas_noahmp%its:mpas_noahmp%ite))
+          print *, "ADCHECK_MPAS: smois1 pre-update 1 1000=", &
+               smois(1,1), smois(1,1000)
+          print *, "ADCHECK_MPAS: smois1_imp_buf valid count=", &
+               count(mpas_noahmp%smois1_imp_buf(mpas_noahmp%its:mpas_noahmp%ite) /= coupling_missing_value), &
+               " of ", size(mpas_noahmp%smois1_imp_buf(mpas_noahmp%its:mpas_noahmp%ite))
+          if (.not. skip_soil_moisture_import) then
+             where (mpas_noahmp%smois1_imp_buf(mpas_noahmp%its:mpas_noahmp%ite) /= coupling_missing_value)
+                smois(1, mpas_noahmp%its:mpas_noahmp%ite) = &
+                     mpas_noahmp%smois1_imp_buf(mpas_noahmp%its:mpas_noahmp%ite)
+             end where
+          end if
+          print *, "ADCHECK_MPAS: smois1 post-update (from smcret1) min/max/mean=", &
+               minval(smois(1, mpas_noahmp%its:mpas_noahmp%ite)), &
+               maxval(smois(1, mpas_noahmp%its:mpas_noahmp%ite)), &
+               sum(smois(1, mpas_noahmp%its:mpas_noahmp%ite))/size(smois(1, mpas_noahmp%its:mpas_noahmp%ite))
+          print *, "ADCHECK_MPAS: smois1 post-update 1 1000=", &
+               smois(1,1), smois(1,1000)
        case("smcret2")
-          if (.not. skip_soil_moisture_import) &
-             smois(2, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%smois2_imp_buf(mpas_noahmp%its:mpas_noahmp%ite)
+          if (.not. skip_soil_moisture_import) then
+             where (mpas_noahmp%smois2_imp_buf(mpas_noahmp%its:mpas_noahmp%ite) /= coupling_missing_value)
+                smois(2, mpas_noahmp%its:mpas_noahmp%ite) = &
+                     mpas_noahmp%smois2_imp_buf(mpas_noahmp%its:mpas_noahmp%ite)
+             end where
+          end if
        case("smcret3")
-          if (.not. skip_soil_moisture_import) &
-             smois(3, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%smois3_imp_buf(mpas_noahmp%its:mpas_noahmp%ite)
+          if (.not. skip_soil_moisture_import) then
+             where (mpas_noahmp%smois3_imp_buf(mpas_noahmp%its:mpas_noahmp%ite) /= coupling_missing_value)
+                smois(3, mpas_noahmp%its:mpas_noahmp%ite) = &
+                     mpas_noahmp%smois3_imp_buf(mpas_noahmp%its:mpas_noahmp%ite)
+             end where
+          end if
        case("smcret4")
-          if (.not. skip_soil_moisture_import) &
-             smois(4, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%smois4_imp_buf(mpas_noahmp%its:mpas_noahmp%ite)
-       case("sh2ox1")
-          if (.not. skip_soil_moisture_import) &
-             sh2o(1, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%sh2o1_buf(mpas_noahmp%its:mpas_noahmp%ite)
-       case("sh2ox2")
-          if (.not. skip_soil_moisture_import) &
-             sh2o(2, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%sh2o2_buf(mpas_noahmp%its:mpas_noahmp%ite)
-       case("sh2ox3")
-          if (.not. skip_soil_moisture_import) &
-             sh2o(3, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%sh2o3_buf(mpas_noahmp%its:mpas_noahmp%ite)
-       case("sh2ox4")
-          if (.not. skip_soil_moisture_import) &
-             sh2o(4, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%sh2o4_buf(mpas_noahmp%its:mpas_noahmp%ite)
+          if (.not. skip_soil_moisture_import) then
+             where (mpas_noahmp%smois4_imp_buf(mpas_noahmp%its:mpas_noahmp%ite) /= coupling_missing_value)
+                smois(4, mpas_noahmp%its:mpas_noahmp%ite) = &
+                     mpas_noahmp%smois4_imp_buf(mpas_noahmp%its:mpas_noahmp%ite)
+             end where
+          end if
+       case("sh2oret1")
+          if (.not. skip_soil_moisture_import) then
+             where (mpas_noahmp%sh2o1_imp_buf(mpas_noahmp%its:mpas_noahmp%ite) /= coupling_missing_value)
+                sh2o(1, mpas_noahmp%its:mpas_noahmp%ite) = &
+                     mpas_noahmp%sh2o1_buf(mpas_noahmp%its:mpas_noahmp%ite)
+             end where
+          end if
+       case("sh2oret2")
+          if (.not. skip_soil_moisture_import) then
+             where (mpas_noahmp%sh2o2_imp_buf(mpas_noahmp%its:mpas_noahmp%ite) /= coupling_missing_value)
+                sh2o(2, mpas_noahmp%its:mpas_noahmp%ite) = &
+                     mpas_noahmp%sh2o2_buf(mpas_noahmp%its:mpas_noahmp%ite)
+             end where
+          end if
+       case("sh2oret3")
+          if (.not. skip_soil_moisture_import) then
+             where (mpas_noahmp%sh2o3_imp_buf(mpas_noahmp%its:mpas_noahmp%ite) /= coupling_missing_value)
+                sh2o(3, mpas_noahmp%its:mpas_noahmp%ite) = &
+                     mpas_noahmp%sh2o3_buf(mpas_noahmp%its:mpas_noahmp%ite)
+             end where
+          end if
+       case("sh2oret4")
+          if (.not. skip_soil_moisture_import) then
+             where (mpas_noahmp%sh2o4_imp_buf(mpas_noahmp%its:mpas_noahmp%ite) /= coupling_missing_value)
+                sh2o(4, mpas_noahmp%its:mpas_noahmp%ite) = &
+                     mpas_noahmp%sh2o4_buf(mpas_noahmp%its:mpas_noahmp%ite)
+             end where
+          end if
+
        end select
     end do
 
@@ -548,7 +711,7 @@ contains
          if (trim(fieldList(n)%st_name) == "smcret1" .or. &
               trim(fieldList(n)%st_name) == "smcret") then
             mpas_noahmp%smc_import_l = .true.
-         else if (trim(fieldList(n)%st_name) == "sh2ox1") then
+         else if (trim(fieldList(n)%st_name) == "sh2oret1") then
             mpas_noahmp%sh2o_import_l = .true.
          else if (trim(fieldList(n)%st_name) == "sfchead") then
             mpas_noahmp%sfcheadrt_import_l = .true.
@@ -596,7 +759,7 @@ contains
              trim(fieldList(n)%st_name) == "smcratio") then
            mpas_noahmp%smc_export_l = .true.
         end if
-        if (trim(fieldList(n)%st_name) == "sh2ox1") then
+        if (trim(fieldList(n)%st_name) == "sh2oratio1") then
            mpas_noahmp%sh2o_export_l = .true.
         end if
 
@@ -788,48 +951,75 @@ contains
       !        meshloc=ESMF_MESHLOC_ELEMENT, &
       !        indexflag=ESMF_INDEX_DELOCAL, rc=rc)
       !   if (check(rc, __LINE__, file)) return
-      case ('sh2ox1')
+      case ('sh2oratio1')
+         ! Export-only: MPAS -> hydro ratio, mirrors smcratio1 below.
          block => domain % blocklist
          call mpas_pool_get_subpool(block%structs,'sfc_input', sfc_input)
          call mpas_pool_get_array(sfc_input,'sh2o', sh2o )
-         mpas_noahmp%sh2o1_buf(:) = sh2o(1, mpas_noahmp%its:mpas_noahmp%ite)
-         ! mpas_noahmp%sh2o1_buf(:) = 0.0
+         mpas_noahmp%sh2o1_ratio_buf(:) = sh2o(1, mpas_noahmp%its:mpas_noahmp%ite)*0.0+1.0
+         mpas_noahmp%sh2o1_prev(:) = sh2o(1, mpas_noahmp%its:mpas_noahmp%ite)
          field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
               meshloc=ESMF_MESHLOC_ELEMENT, &
-              farray=mpas_noahmp%sh2o1_buf(:), &
+              farray=mpas_noahmp%sh2o1_ratio_buf(:), &
               indexflag=ESMF_INDEX_DELOCAL, rc=rc)
          if (check(rc, __LINE__, file)) return
-      case ('sh2ox2')
+      case ('sh2oratio2')
          block => domain % blocklist
          call mpas_pool_get_subpool(block%structs,'sfc_input', sfc_input)
          call mpas_pool_get_array(sfc_input,'sh2o', sh2o )
-         mpas_noahmp%sh2o2_buf(:) = sh2o(2, mpas_noahmp%its:mpas_noahmp%ite)
-         ! mpas_noahmp%sh2o2_buf(:) = 0
+         mpas_noahmp%sh2o2_ratio_buf(:) = sh2o(2, mpas_noahmp%its:mpas_noahmp%ite)*0.0+1.0
+         mpas_noahmp%sh2o2_prev(:) = sh2o(2, mpas_noahmp%its:mpas_noahmp%ite)
          field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
               meshloc=ESMF_MESHLOC_ELEMENT, &
-              farray=mpas_noahmp%sh2o2_buf(:), &
+              farray=mpas_noahmp%sh2o2_ratio_buf(:), &
               indexflag=ESMF_INDEX_DELOCAL, rc=rc)
          if (check(rc, __LINE__, file)) return
-      case ('sh2ox3')
+      case ('sh2oratio3')
          block => domain % blocklist
          call mpas_pool_get_subpool(block%structs,'sfc_input', sfc_input)
          call mpas_pool_get_array(sfc_input,'sh2o', sh2o )
-         mpas_noahmp%sh2o3_buf(:) = sh2o(3, mpas_noahmp%its:mpas_noahmp%ite)
-         ! mpas_noahmp%sh2o3_buf(:) = 0
+         mpas_noahmp%sh2o3_ratio_buf(:) = sh2o(3, mpas_noahmp%its:mpas_noahmp%ite)*0.0+1.0
+         mpas_noahmp%sh2o3_prev(:) = sh2o(3, mpas_noahmp%its:mpas_noahmp%ite)
          field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
               meshloc=ESMF_MESHLOC_ELEMENT, &
-              farray=mpas_noahmp%sh2o3_buf(:), &
+              farray=mpas_noahmp%sh2o3_ratio_buf(:), &
               indexflag=ESMF_INDEX_DELOCAL, rc=rc)
          if (check(rc, __LINE__, file)) return
-      case ('sh2ox4')
+      case ('sh2oratio4')
          block => domain % blocklist
          call mpas_pool_get_subpool(block%structs,'sfc_input', sfc_input)
          call mpas_pool_get_array(sfc_input,'sh2o', sh2o )
-         mpas_noahmp%sh2o4_buf(:) = sh2o(4, mpas_noahmp%its:mpas_noahmp%ite)
-         ! mpas_noahmp%sh2o4_buf(:) = 0
+         mpas_noahmp%sh2o4_ratio_buf(:) = sh2o(4, mpas_noahmp%its:mpas_noahmp%ite)*0.0+1.0
+         mpas_noahmp%sh2o4_prev(:) = sh2o(4, mpas_noahmp%its:mpas_noahmp%ite)
          field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
               meshloc=ESMF_MESHLOC_ELEMENT, &
-              farray=mpas_noahmp%sh2o4_buf(:), &
+              farray=mpas_noahmp%sh2o4_ratio_buf(:), &
+              indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+         if (check(rc, __LINE__, file)) return
+      case ('sh2oret1')
+         ! Import-only: hydro -> MPAS real sh2o. Distinct name and buffer
+         ! from sh2oratio1 (export) so the two directions never alias.
+         field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
+              meshloc=ESMF_MESHLOC_ELEMENT, &
+              farray=mpas_noahmp%sh2o1_imp_buf(:), &
+              indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+         if (check(rc, __LINE__, file)) return
+      case ('sh2oret2')
+         field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
+              meshloc=ESMF_MESHLOC_ELEMENT, &
+              farray=mpas_noahmp%sh2o2_imp_buf(:), &
+              indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+         if (check(rc, __LINE__, file)) return
+      case ('sh2oret3')
+         field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
+              meshloc=ESMF_MESHLOC_ELEMENT, &
+              farray=mpas_noahmp%sh2o3_imp_buf(:), &
+              indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+         if (check(rc, __LINE__, file)) return
+      case ('sh2oret4')
+         field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
+              meshloc=ESMF_MESHLOC_ELEMENT, &
+              farray=mpas_noahmp%sh2o4_imp_buf(:), &
               indexflag=ESMF_INDEX_DELOCAL, rc=rc)
          if (check(rc, __LINE__, file)) return
       case ('smcratio1')

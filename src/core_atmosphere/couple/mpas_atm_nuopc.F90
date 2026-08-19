@@ -7,7 +7,7 @@ module mpas_atm_nuopc
   use mpas_nuopc_utils, only: check, printa, gridCreate
   use mpas_subdriver, only: mpas_init, mpas_run, mpas_finalize
   use mpas_nuopc_fields, only: update_import_fields_before_advance, &
-       update_export_fields_after_advance
+       update_export_fields_after_advance, snapshot_smois_sh2o_before_physics
   use atm_core, only: atm_core_run_start, atm_core_run_advance
   use esmf
   use nuopc
@@ -571,6 +571,14 @@ contains
        call update_import_fields_before_advance(model, domain, diag_physics)
     end if
     after_first_advance = .true.
+
+    ! Snapshot smois/sh2o *after* any smcret/sh2oret import above but
+    ! *before* MPAS's own physics runs this cycle, so the smcratio/sh2oratio
+    ! export below measures only MPAS's own physics-driven change -- not
+    ! WRF-Hydro's smc/sh2o echoed back through smcret/sh2oret. See
+    ! snapshot_smois_sh2o_before_physics in mpas_fields.F90 for why this
+    ! must not be a value carried over from the previous cycle's export.
+    call snapshot_smois_sh2o_before_physics(domain)
 
     ! atm_core_run_advance takes a single timestep
     do while (currTime < advEndTime)
