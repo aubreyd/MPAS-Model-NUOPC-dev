@@ -455,6 +455,7 @@ contains
     if ( allocated (NoahmpIO%sfcheadrt) ) deallocate ( NoahmpIO%sfcheadrt           )
     ! Buffers for NUOPC
     if ( allocated (NoahmpIO%sfcheadrt_buf)) deallocate ( NoahmpIO%sfcheadrt_buf )
+    if ( allocated (NoahmpIO%sfcheadrt_recv)) deallocate ( NoahmpIO%sfcheadrt_recv )
     if ( allocated (NoahmpIO%smois1_ratio_buf)) deallocate ( NoahmpIO%smois1_ratio_buf)
     if ( allocated (NoahmpIO%smois2_ratio_buf)) deallocate ( NoahmpIO%smois2_ratio_buf)
     if ( allocated (NoahmpIO%smois3_ratio_buf)) deallocate ( NoahmpIO%smois3_ratio_buf)

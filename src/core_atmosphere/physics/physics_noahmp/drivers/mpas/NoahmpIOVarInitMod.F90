@@ -458,6 +458,7 @@ contains
     if ( .not. allocated (NoahmpIO%infxsrt)   ) allocate ( NoahmpIO%infxsrt    (its:ite) )
     if ( .not. allocated (NoahmpIO%sfcheadrt) ) allocate ( NoahmpIO%sfcheadrt  (its:ite) )
     if ( .not. allocated (NoahmpIO%sfcheadrt_buf) ) allocate ( NoahmpIO%sfcheadrt_buf (its:ite) )
+    if ( .not. allocated (NoahmpIO%sfcheadrt_recv) ) allocate ( NoahmpIO%sfcheadrt_recv (its:ite) )
     if ( .not. allocated (NoahmpIO%smois1_ratio_buf)) allocate ( NoahmpIO%smois1_ratio_buf(its:ite) )
     if ( .not. allocated (NoahmpIO%smois2_ratio_buf)) allocate ( NoahmpIO%smois2_ratio_buf(its:ite) )
     if ( .not. allocated (NoahmpIO%smois3_ratio_buf)) allocate ( NoahmpIO%smois3_ratio_buf(its:ite) )
@@ -894,6 +895,7 @@ contains
     NoahmpIO%infxsrt         = 0.0
     NoahmpIO%sfcheadrt       = 0.0
     NoahmpIO%sfcheadrt_buf   = 0.0
+    NoahmpIO%sfcheadrt_recv  = 0.0
     NoahmpIO%soldrain        = 0.0
     NoahmpIO%qtiledrain      = 0.0
     NoahmpIO%zwatble2d       = 0.0

@@ -43,6 +43,25 @@ module mpas_nuopc_fields
   logical, parameter :: debug = .false.
   character(len=ESMF_MAXSTR), parameter :: file = __FILE__
 
+  ! Sentinel WRF-Hydro seeds its mesh fields with wherever a cell falls
+  ! outside its grid footprint (see field_create_mesh in
+  ! WRFHydro_NUOPC_Fields.F90), and that this file also uses for "no valid
+  ! data available" on the smois/sh2o import ratio buffers below. -9999.0,
+  ! not that file's ESMF_MISSING_VALUE (9.99e20): this file has no
+  ! visibility into that WRFHydro-local macro, and -9999.0 survives an
+  ! exact round-trip through RKIND (single precision in this build)
+  ! unchanged, unlike 9.99e20. CAUTION: this sentinel should never be sent
+  ! through a field regridded with ESMF_REGRIDMETHOD_CONSERVE -- the
+  ! area-weighted blending at partial source/destination overlaps corrupts
+  ! it into near-but-not-exactly-sentinel values that silently poison real
+  ! data instead of being screened out. This is exactly what broke the
+  ! original infxsrtratio design (replaced by sfcheadrecv above, which
+  ! avoids the sentinel by transporting a ratio *input* seeded at the safe,
+  ! blendable value 0.0 and having WRF-Hydro compute the ratio locally
+  ! instead). The sfcheadrt_buf usage below has this same latent exposure
+  ! (an untouched pre-existing pattern, not addressed here).
+  real(kind=RKIND), parameter :: coupling_missing_value = -9999.0
+
 contains
 
   function get_field_list(mpas) result(res)
@@ -150,6 +169,19 @@ contains
         IMPORT_F, EXPORT_T, 16.0d0), &
       add_field("surface_water_depth","sfchead", "mm", &
         IMPORT_T, EXPORT_F, 0.00d0), &
+      ! MPAS -> hydro leg: export-only, sends back the sfcheadrt_recv
+      ! snapshot taken in update_import_fields_before_advance (WRF-Hydro's
+      ! own LSM-mean surface head, as received this cycle) so WRF-Hydro can
+      ! divide its own infxsrt import by it and compute the infxsrt/sfchead
+      ! ratio locally, on its own grid, instead of MPAS computing the ratio
+      ! and sending that. Seeded/held at 0.0 rather than a sentinel: 0.0 is
+      ! safe to blend through this field's CONSERVE regrid (a destination
+      ! cell partly overlapping a dry/no-data source cell just gets a
+      ! proportionally diluted value), whereas an extreme sentinel like
+      ! coupling_missing_value is not (see WRFHydro_NUOPC_Cap.F90 for the
+      ! history of why that broke).
+      add_field("surface_water_head_received","sfcheadrecv", "mm", &
+        IMPORT_F, EXPORT_T, 0.00d0), &
       add_field("time_step_infiltration_excess","infxsrt", "mm", &
         IMPORT_F, EXPORT_T, 0.00d0), &
       add_field("soil_column_drainage","soldrain", "mm", &
@@ -287,6 +319,11 @@ contains
        case("infxsrt")
           call mpas_pool_get_array(diag_physics,'infxsrt'  ,infxsrt )
           mpas_noahmp%infxsrt(:) = infxsrt(mpas_noahmp%its:mpas_noahmp%ite)
+          ! sfcheadrecv has no case here: it is farray-bound directly to
+          ! mpas_noahmp%sfcheadrt_recv (see field_create_mesh), which is
+          ! already refreshed each cycle in
+          ! update_import_fields_before_advance's "sfchead" case -- nothing
+          ! left to pack at export time.
        case("stc1")
           mpas_noahmp%tslb(:,1) = tslb(1,mpas_noahmp%its:mpas_noahmp%ite)
        case("stc2")
@@ -507,8 +544,28 @@ contains
 
        select case (trim(field_list(n)%st_name))
        case("sfchead")
-          sfcheadrt(mpas_noahmp%its:mpas_noahmp%ite) = &
-               mpas_noahmp%sfcheadrt_buf(:)
+          ! sfcheadrt_buf carries coupling_missing_value (seeded in
+          ! field_create_mesh, WRFHydro_NUOPC_Fields.F90) wherever this MPAS
+          ! cell falls outside the WRF-Hydro grid footprint -- only overwrite
+          ! sfcheadrt where WRF-Hydro actually returned real data, leaving
+          ! MPAS's own value untouched elsewhere (same fix as smcret/sh2oret
+          ! below).
+          where (mpas_noahmp%sfcheadrt_buf(:) /= coupling_missing_value)
+             sfcheadrt(mpas_noahmp%its:mpas_noahmp%ite) = &
+                  mpas_noahmp%sfcheadrt_buf(:)
+          end where
+          ! Snapshot the value actually received this cycle (before zeroing
+          ! below), exported back to WRF-Hydro as sfcheadrecv so it can
+          ! compute the infxsrt/sfchead ratio locally (see field_init's
+          ! sfcheadrecv comment). Store 0.0, not the coupling_missing_value
+          ! sentinel, for cells that fell outside WRF-Hydro's footprint --
+          ! sfcheadrecv is exported via CONSERVE, and 0.0 is safe to blend
+          ! there while the sentinel is not.
+          where (mpas_noahmp%sfcheadrt_buf(:) /= coupling_missing_value)
+             mpas_noahmp%sfcheadrt_recv(:) = mpas_noahmp%sfcheadrt_buf(:)
+          elsewhere
+             mpas_noahmp%sfcheadrt_recv(:) = 0.0
+          end where
           mpas_noahmp%sfcheadrt_buf(:) = 0.0
        case("stc1")
           tslb(1,mpas_noahmp%its:mpas_noahmp%ite) = &
@@ -1293,6 +1350,16 @@ contains
          field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
               meshloc=ESMF_MESHLOC_ELEMENT, &
               farray=mpas_noahmp%infxsrt, &
+              indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+         if (check(rc, __LINE__, file)) return
+      case ('sfcheadrecv')
+         ! Export-only: farray-bound directly to sfcheadrt_recv, which
+         ! update_import_fields_before_advance's "sfchead" case refreshes
+         ! every cycle (already seeded/held at 0.0, never the sentinel --
+         ! see that case and NoahmpIOVarInitMod.F90).
+         field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
+              meshloc=ESMF_MESHLOC_ELEMENT, &
+              farray=mpas_noahmp%sfcheadrt_recv(:), &
               indexflag=ESMF_INDEX_DELOCAL, rc=rc)
          if (check(rc, __LINE__, file)) return
       case ('soldrain')

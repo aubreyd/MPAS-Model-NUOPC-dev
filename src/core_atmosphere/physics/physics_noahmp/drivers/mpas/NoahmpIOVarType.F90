@@ -107,6 +107,18 @@ module NoahmpIOVarType
     real(kind=kind_noahmp), allocatable, dimension(:)      ::   infxsrt            ! surface infiltration
     real(kind=kind_noahmp), allocatable, dimension(:)      ::   sfcheadrt          ! surface water head
     real(kind=kind_noahmp), allocatable, dimension(:)      ::   sfcheadrt_buf      ! surface water head
+    ! Snapshot of sfcheadrt_buf as received from WRF-Hydro this cycle, taken
+    ! before update_import_fields_before_advance consumes/zeroes it (0.0 for
+    ! cells outside WRF-Hydro's footprint, never the coupling_missing_value
+    ! sentinel). Farray-bound directly to the export-only "sfcheadrecv"
+    ! field (see field_create_mesh/field_init in mpas_fields.F90) so
+    ! WRF-Hydro can divide its own imported infxsrt by this value and
+    ! compute the infxsrt/sfchead ratio itself, on its own grid, rather than
+    ! MPAS precomputing that ratio and sending it (which broke -- see
+    ! WRFHydro_NUOPC_Cap.F90 history). Mirrors how WRF-Hydro's own
+    ! aggregateDomain treats infxsrt as a total that replaces (not adds to)
+    ! existing ponding.
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::   sfcheadrt_recv
     logical :: sfcheadrt_import_l = .false.
     logical :: smc_import_l = .false.
     logical :: smc_export_l = .false.
