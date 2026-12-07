@@ -39,6 +39,16 @@ module mpas_nuopc_fields
   type(ESMF_Mesh) :: mesh_esmf
   logical :: mesh_esmf_initialized = .false.
   logical, parameter :: debug = .false.
+
+  ! WRF-Hydro seeds its export mesh fields with this value, so mesh cells
+  ! outside the hydro domain (not reached by the regrid) arrive with it.
+  ! Must match coupling_missing_value in WRFHydro_NUOPC_Fields.F90.
+  real(ESMF_KIND_R8), parameter :: coupling_missing_value = -9999.0_ESMF_KIND_R8
+  ! Imported values at or below this are treated as missing
+  real(kind=RKIND), parameter :: missing_threshold = 0.5_RKIND*coupling_missing_value
+  ! Soil moisture (m3 m-3) below which the after/before ratio is not
+  ! computed; the ratio is 1 there.
+  real(kind=RKIND), parameter :: ratio_eps = 1.0e-6_RKIND
   character(len=ESMF_MAXSTR), parameter :: file = __FILE__
 
 contains
@@ -89,22 +99,62 @@ contains
         IMPORT_F, TMP_EXPORT_T, 0.20d0), &
       add_field("inst_soil_temperature","stc", "K", &
         IMPORT_F, EXPORT_F, 288.d0), &
+      ! Soil moisture exchange with WRF-Hydro:
+      !   smc1-4, sh2ox1-4         MPAS -> hydro, absolute values; hydro uses
+      !                            them only to initialize on a cold start
+      !   smcratio1-4, sh2oratio1-4  MPAS -> hydro, after/before ratio of this
+      !                            coupling step's physics, which hydro applies
+      !                            to its own fine-grid state
+      !   smcret1-4, sh2oret1-4    hydro -> MPAS, hydro's soil moisture
+      ! Each direction has its own field names and buffers.
       add_field("liquid_fraction_of_soil_moisture_layer_1","sh2ox1", "m3 m-3", &
-        IMPORT_T, EXPORT_T, 0.20d0), &
+        IMPORT_F, EXPORT_T, 0.20d0), &
       add_field("liquid_fraction_of_soil_moisture_layer_2","sh2ox2", "m3 m-3", &
-        IMPORT_T, EXPORT_T, 0.20d0), &
+        IMPORT_F, EXPORT_T, 0.20d0), &
       add_field("liquid_fraction_of_soil_moisture_layer_3","sh2ox3", "m3 m-3", &
-        IMPORT_T, EXPORT_T, 0.20d0), &
+        IMPORT_F, EXPORT_T, 0.20d0), &
       add_field("liquid_fraction_of_soil_moisture_layer_4","sh2ox4", "m3 m-3", &
-        IMPORT_T, EXPORT_T, 0.20d0), &
+        IMPORT_F, EXPORT_T, 0.20d0), &
       add_field("soil_moisture_fraction_layer_1","smc1", "m3 m-3", &
-        IMPORT_T, EXPORT_T, 0.20d0), &
+        IMPORT_F, EXPORT_T, 0.20d0), &
       add_field("soil_moisture_fraction_layer_2","smc2", "m3 m-3", &
-        IMPORT_T, EXPORT_T, 0.20d0), &
+        IMPORT_F, EXPORT_T, 0.20d0), &
       add_field("soil_moisture_fraction_layer_3","smc3", "m3 m-3", &
-        IMPORT_T, EXPORT_T, 0.20d0), &
+        IMPORT_F, EXPORT_T, 0.20d0), &
       add_field("soil_moisture_fraction_layer_4","smc4", "m3 m-3", &
-        IMPORT_T, EXPORT_T, 0.20d0), &
+        IMPORT_F, EXPORT_T, 0.20d0), &
+      add_field("soil_moisture_ratio_layer_1","smcratio1", "1", &
+        IMPORT_F, EXPORT_T, 1.0d0), &
+      add_field("soil_moisture_ratio_layer_2","smcratio2", "1", &
+        IMPORT_F, EXPORT_T, 1.0d0), &
+      add_field("soil_moisture_ratio_layer_3","smcratio3", "1", &
+        IMPORT_F, EXPORT_T, 1.0d0), &
+      add_field("soil_moisture_ratio_layer_4","smcratio4", "1", &
+        IMPORT_F, EXPORT_T, 1.0d0), &
+      add_field("soil_liquid_fraction_ratio_layer_1","sh2oratio1", "1", &
+        IMPORT_F, EXPORT_T, 1.0d0), &
+      add_field("soil_liquid_fraction_ratio_layer_2","sh2oratio2", "1", &
+        IMPORT_F, EXPORT_T, 1.0d0), &
+      add_field("soil_liquid_fraction_ratio_layer_3","sh2oratio3", "1", &
+        IMPORT_F, EXPORT_T, 1.0d0), &
+      add_field("soil_liquid_fraction_ratio_layer_4","sh2oratio4", "1", &
+        IMPORT_F, EXPORT_T, 1.0d0), &
+      add_field("soil_moisture_fraction_layer_1_returned","smcret1", "m3 m-3", &
+        IMPORT_T, EXPORT_F, 0.20d0), &
+      add_field("soil_moisture_fraction_layer_2_returned","smcret2", "m3 m-3", &
+        IMPORT_T, EXPORT_F, 0.20d0), &
+      add_field("soil_moisture_fraction_layer_3_returned","smcret3", "m3 m-3", &
+        IMPORT_T, EXPORT_F, 0.20d0), &
+      add_field("soil_moisture_fraction_layer_4_returned","smcret4", "m3 m-3", &
+        IMPORT_T, EXPORT_F, 0.20d0), &
+      add_field("liquid_fraction_of_soil_moisture_layer_1_returned","sh2oret1", "m3 m-3", &
+        IMPORT_T, EXPORT_F, 0.20d0), &
+      add_field("liquid_fraction_of_soil_moisture_layer_2_returned","sh2oret2", "m3 m-3", &
+        IMPORT_T, EXPORT_F, 0.20d0), &
+      add_field("liquid_fraction_of_soil_moisture_layer_3_returned","sh2oret3", "m3 m-3", &
+        IMPORT_T, EXPORT_F, 0.20d0), &
+      add_field("liquid_fraction_of_soil_moisture_layer_4_returned","sh2oret4", "m3 m-3", &
+        IMPORT_T, EXPORT_F, 0.20d0), &
       add_field("soil_temperature_layer_1","stc1", "K", &
         IMPORT_F, EXPORT_T, 288.d0), &
       add_field("soil_temperature_layer_2","stc2", "K", &
@@ -120,6 +170,10 @@ contains
       add_field("surface_water_depth","sfchead", "mm", &
         IMPORT_T, EXPORT_F, 0.00d0), &
       add_field("time_step_infiltration_excess","infxsrt", "mm", &
+        IMPORT_F, EXPORT_T, 0.00d0), &
+      ! the sfchead value MPAS used, sent back so hydro can tell ponded
+      ! water returned in infxsrt from new water (0 outside hydro's domain)
+      add_field("surface_water_head_received","sfcheadrecv", "mm", &
         IMPORT_F, EXPORT_T, 0.00d0), &
       add_field("soil_column_drainage","soldrain", "mm", &
         IMPORT_F, EXPORT_T, 0.00d0), &
@@ -231,7 +285,7 @@ contains
     type(block_type), pointer :: block_l
     real(kind=RKIND), dimension(:), pointer :: soldrain, infxsrt
     real(kind=RKIND), dimension(:,:), pointer :: smois, sh2o, tslb
-    integer :: rc, n
+    integer :: rc, n, k
 
     ! Pack latest MPAS state into NUOPC export buffers.
     ! diag_physics already passed
@@ -279,6 +333,25 @@ contains
           mpas_noahmp%sh2o3_buf(:) = sh2o(3, mpas_noahmp%its:mpas_noahmp%ite)
        case("sh2ox4")
           mpas_noahmp%sh2o4_buf(:) = sh2o(4, mpas_noahmp%its:mpas_noahmp%ite)
+       case("smcratio1", "smcratio2", "smcratio3", "smcratio4")
+          k = soil_layer(field_list(n)%st_name)
+          where (mpas_noahmp%smois_prev(:,k) > ratio_eps)
+             mpas_noahmp%smcratio_buf(:,k) = &
+                  smois(k, mpas_noahmp%its:mpas_noahmp%ite) / &
+                  mpas_noahmp%smois_prev(:,k)
+          elsewhere
+             mpas_noahmp%smcratio_buf(:,k) = 1.0
+          end where
+       case("sh2oratio1", "sh2oratio2", "sh2oratio3", "sh2oratio4")
+          k = soil_layer(field_list(n)%st_name)
+          where (mpas_noahmp%sh2o_prev(:,k) > ratio_eps)
+             mpas_noahmp%sh2oratio_buf(:,k) = &
+                  sh2o(k, mpas_noahmp%its:mpas_noahmp%ite) / &
+                  mpas_noahmp%sh2o_prev(:,k)
+          elsewhere
+             mpas_noahmp%sh2oratio_buf(:,k) = 1.0
+          end where
+       ! sfcheadrecv_buf is filled on import (update_import_fields_before_advance)
        end select
     end do
     ! print *, "====="
@@ -307,7 +380,7 @@ contains
     type(block_type), pointer :: block_l
     real(kind=RKIND), dimension(:), pointer :: soldrain, infxsrt, sfcheadrt
     real(kind=RKIND), dimension(:,:), pointer :: smois, sh2o, tslb
-    integer :: rc, n
+    integer :: rc, n, k
 
     block_l => domain % blocklist
     call mpas_pool_get_subpool(block_l%structs, 'sfc_input', sfc_input)
@@ -337,9 +410,15 @@ contains
 
        select case (trim(field_list(n)%st_name))
        case("sfchead")
+          ! Outside hydro's domain sfchead is missing; use 0 there, since
+          ! Noah-MP adds sfcheadrt to the surface inflow on every call.
+          where (mpas_noahmp%sfcheadrt_buf(:) > missing_threshold)
+             mpas_noahmp%sfcheadrecv_buf(:) = mpas_noahmp%sfcheadrt_buf(:)
+          elsewhere
+             mpas_noahmp%sfcheadrecv_buf(:) = 0.0
+          end where
           sfcheadrt(mpas_noahmp%its:mpas_noahmp%ite) = &
-               mpas_noahmp%sfcheadrt_buf(:)
-          mpas_noahmp%sfcheadrt_buf(:) = 0.0
+               mpas_noahmp%sfcheadrecv_buf(:)
        case("stc1")
           tslb(1,mpas_noahmp%its:mpas_noahmp%ite) = &
                mpas_noahmp%tslb(mpas_noahmp%its:mpas_noahmp%ite,1)
@@ -352,34 +431,57 @@ contains
        case("stc4")
           tslb(4,mpas_noahmp%its:mpas_noahmp%ite) = &
                mpas_noahmp%tslb(mpas_noahmp%its:mpas_noahmp%ite,4)
-       case("smc1")
-             smois(1, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%smois1_buf(mpas_noahmp%its:mpas_noahmp%ite)
-       case("smc2")
-             smois(2, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%smois2_buf(mpas_noahmp%its:mpas_noahmp%ite)
-       case("smc3")
-             smois(3, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%smois3_buf(mpas_noahmp%its:mpas_noahmp%ite)
-       case("smc4")
-             smois(4, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%smois4_buf(mpas_noahmp%its:mpas_noahmp%ite)
-       case("sh2ox1")
-             sh2o(1, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%sh2o1_buf(mpas_noahmp%its:mpas_noahmp%ite)
-       case("sh2ox2")
-             sh2o(2, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%sh2o2_buf(mpas_noahmp%its:mpas_noahmp%ite)
-       case("sh2ox3")
-             sh2o(3, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%sh2o3_buf(mpas_noahmp%its:mpas_noahmp%ite)
-       case("sh2ox4")
-             sh2o(4, mpas_noahmp%its:mpas_noahmp%ite) = &
-                  mpas_noahmp%sh2o4_buf(mpas_noahmp%its:mpas_noahmp%ite)
+       ! Hydro's soil moisture replaces MPAS's where hydro has data; MPAS
+       ! keeps its own values outside hydro's domain.
+       case("smcret1", "smcret2", "smcret3", "smcret4")
+          k = soil_layer(field_list(n)%st_name)
+          where (mpas_noahmp%smcret_buf(:,k) > missing_threshold) &
+               smois(k, mpas_noahmp%its:mpas_noahmp%ite) = &
+               mpas_noahmp%smcret_buf(:,k)
+       case("sh2oret1", "sh2oret2", "sh2oret3", "sh2oret4")
+          k = soil_layer(field_list(n)%st_name)
+          where (mpas_noahmp%sh2oret_buf(:,k) > missing_threshold) &
+               sh2o(k, mpas_noahmp%its:mpas_noahmp%ite) = &
+               mpas_noahmp%sh2oret_buf(:,k)
        end select
     end do
 
   end subroutine update_import_fields_before_advance
+
+  subroutine snapshot_soil_moisture(domain)
+    ! Save MPAS soil moisture after the imports and before this coupling
+    ! step's physics: the denominator of the smcratio/sh2oratio exports.
+    use mpas_atmphys_vars, only: mpas_noahmp
+    use mpas_pool_routines, only: mpas_pool_get_array, mpas_pool_get_subpool
+
+    type(domain_type), intent(in) :: domain
+
+    type(mpas_pool_type), pointer :: sfc_input
+    real(kind=RKIND), dimension(:,:), pointer :: smois, sh2o
+    integer :: k
+
+    if (.not. allocated(mpas_noahmp%smois_prev)) return
+
+    call mpas_pool_get_subpool(domain % blocklist % structs, 'sfc_input', sfc_input)
+    call mpas_pool_get_array(sfc_input, 'smois', smois)
+    call mpas_pool_get_array(sfc_input, 'sh2o', sh2o)
+
+    do k = 1, size(mpas_noahmp%smois_prev, 2)
+       mpas_noahmp%smois_prev(:,k) = smois(k, mpas_noahmp%its:mpas_noahmp%ite)
+       mpas_noahmp%sh2o_prev(:,k)  = sh2o(k, mpas_noahmp%its:mpas_noahmp%ite)
+    end do
+  end subroutine snapshot_soil_moisture
+
+  integer function soil_layer(st_name)
+    ! Soil layer of a per-layer field name such as smcratio2 (last character)
+    character(len=*), intent(in) :: st_name
+    integer :: ios
+    read(st_name(len_trim(st_name):len_trim(st_name)), '(i1)', iostat=ios) soil_layer
+    if (ios /= 0 .or. soil_layer < 1 .or. soil_layer > 4) then
+       print *, "MPAS: no soil layer in field name ", trim(st_name)
+       error stop "MPAS: bad soil layer field name"
+    end if
+  end function soil_layer
 
 
   ! Allocate the data storage for the advertised variables in component’s
@@ -485,10 +587,9 @@ contains
          call NUOPC_Realize(importState, field=import_field, rc=rc)
          if (check(rc, __LINE__, file)) return
          call ESMF_LogWrite("MPAS: importing " // fieldList(n)%st_name, ESMF_LOGMSG_INFO, rc=rc)
-         if (trim(fieldList(n)%st_name) == "smc1" .or. &
-              trim(fieldList(n)%st_name) == "smc") then
+         if (trim(fieldList(n)%st_name) == "smcret1") then
             mpas_noahmp%smc_import_l = .true.
-         else if (trim(fieldList(n)%st_name) == "sh2ox1") then
+         else if (trim(fieldList(n)%st_name) == "sh2oret1") then
             mpas_noahmp%sh2o_import_l = .true.
          else if (trim(fieldList(n)%st_name) == "sfchead") then
             mpas_noahmp%sfcheadrt_import_l = .true.
@@ -533,10 +634,12 @@ contains
         if (check(rc, __LINE__, file)) return
 
         if (trim(fieldList(n)%st_name) == "smc1" .or. &
+             trim(fieldList(n)%st_name) == "smcratio1" .or. &
              trim(fieldList(n)%st_name) == "smc") then
            mpas_noahmp%smc_export_l = .true.
         end if
-        if (trim(fieldList(n)%st_name) == "sh2ox1") then
+        if (trim(fieldList(n)%st_name) == "sh2ox1" .or. &
+             trim(fieldList(n)%st_name) == "sh2oratio1") then
            mpas_noahmp%sh2o_export_l = .true.
         end if
 
@@ -933,6 +1036,46 @@ contains
          !      ! farray=smois_sfc4(mpas_noahmp%its:mpas_noahmp%ite), &
          !      indexflag=ESMF_INDEX_DELOCAL, rc=rc)
          ! if (check(rc, __LINE__, file)) return
+      case ('smcratio1', 'smcratio2', 'smcratio3', 'smcratio4')
+         n = soil_layer(fld_name)
+         mpas_noahmp%smcratio_buf(:,n) = 1.0
+         field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
+              meshloc=ESMF_MESHLOC_ELEMENT, &
+              farray=mpas_noahmp%smcratio_buf(:,n), &
+              indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+         if (check(rc, __LINE__, file)) return
+      case ('sh2oratio1', 'sh2oratio2', 'sh2oratio3', 'sh2oratio4')
+         n = soil_layer(fld_name)
+         mpas_noahmp%sh2oratio_buf(:,n) = 1.0
+         field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
+              meshloc=ESMF_MESHLOC_ELEMENT, &
+              farray=mpas_noahmp%sh2oratio_buf(:,n), &
+              indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+         if (check(rc, __LINE__, file)) return
+      case ('smcret1', 'smcret2', 'smcret3', 'smcret4')
+         ! missing until the first hydro -> MPAS exchange fills it
+         n = soil_layer(fld_name)
+         mpas_noahmp%smcret_buf(:,n) = coupling_missing_value
+         field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
+              meshloc=ESMF_MESHLOC_ELEMENT, &
+              farray=mpas_noahmp%smcret_buf(:,n), &
+              indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+         if (check(rc, __LINE__, file)) return
+      case ('sh2oret1', 'sh2oret2', 'sh2oret3', 'sh2oret4')
+         n = soil_layer(fld_name)
+         mpas_noahmp%sh2oret_buf(:,n) = coupling_missing_value
+         field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
+              meshloc=ESMF_MESHLOC_ELEMENT, &
+              farray=mpas_noahmp%sh2oret_buf(:,n), &
+              indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+         if (check(rc, __LINE__, file)) return
+      case ('sfcheadrecv')
+         mpas_noahmp%sfcheadrecv_buf(:) = 0.0
+         field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
+              meshloc=ESMF_MESHLOC_ELEMENT, &
+              farray=mpas_noahmp%sfcheadrecv_buf(:), &
+              indexflag=ESMF_INDEX_DELOCAL, rc=rc)
+         if (check(rc, __LINE__, file)) return
       case ('smcmax1')
          field = ESMF_FieldCreate(name=fld_name, mesh=mesh, &
               meshloc=ESMF_MESHLOC_ELEMENT, &

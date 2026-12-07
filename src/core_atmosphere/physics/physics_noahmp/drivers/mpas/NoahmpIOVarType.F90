@@ -120,6 +120,14 @@ module NoahmpIOVarType
     real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o2_buf
     real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o3_buf
     real(kind=kind_noahmp), allocatable, dimension(:)      ::  sh2o4_buf
+    ! NUOPC buffers for the ratio exchange with WRF-Hydro, (its:ite, nsoil)
+    real(kind=kind_noahmp), allocatable, dimension(:,:)    ::  smois_prev      ! smois before this coupling step's physics
+    real(kind=kind_noahmp), allocatable, dimension(:,:)    ::  sh2o_prev       ! sh2o before this coupling step's physics
+    real(kind=kind_noahmp), allocatable, dimension(:,:)    ::  smcratio_buf    ! export: smois after/before physics
+    real(kind=kind_noahmp), allocatable, dimension(:,:)    ::  sh2oratio_buf   ! export: sh2o after/before physics
+    real(kind=kind_noahmp), allocatable, dimension(:,:)    ::  smcret_buf      ! import: WRF-Hydro soil moisture
+    real(kind=kind_noahmp), allocatable, dimension(:,:)    ::  sh2oret_buf     ! import: WRF-Hydro liquid soil moisture
+    real(kind=kind_noahmp), allocatable, dimension(:)      ::  sfcheadrecv_buf ! export: surface head received from WRF-Hydro
 
     real(kind=kind_noahmp), allocatable, dimension(:)      ::   soldrain           ! soil drainage
     real(kind=kind_noahmp), allocatable, dimension(:)      ::   qtiledrain         ! tile drainage

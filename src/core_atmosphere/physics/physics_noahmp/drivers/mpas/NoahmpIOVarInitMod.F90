@@ -466,6 +466,13 @@ contains
     if ( .not. allocated (NoahmpIO%sh2o2_buf))  allocate ( NoahmpIO%sh2o2_buf(its:ite) )
     if ( .not. allocated (NoahmpIO%sh2o3_buf))  allocate ( NoahmpIO%sh2o3_buf(its:ite) )
     if ( .not. allocated (NoahmpIO%sh2o4_buf))  allocate ( NoahmpIO%sh2o4_buf(its:ite) )
+    if ( .not. allocated (NoahmpIO%smois_prev))    allocate ( NoahmpIO%smois_prev   (its:ite,1:nsoil) )
+    if ( .not. allocated (NoahmpIO%sh2o_prev))     allocate ( NoahmpIO%sh2o_prev    (its:ite,1:nsoil) )
+    if ( .not. allocated (NoahmpIO%smcratio_buf))  allocate ( NoahmpIO%smcratio_buf (its:ite,1:nsoil) )
+    if ( .not. allocated (NoahmpIO%sh2oratio_buf)) allocate ( NoahmpIO%sh2oratio_buf(its:ite,1:nsoil) )
+    if ( .not. allocated (NoahmpIO%smcret_buf))    allocate ( NoahmpIO%smcret_buf   (its:ite,1:nsoil) )
+    if ( .not. allocated (NoahmpIO%sh2oret_buf))   allocate ( NoahmpIO%sh2oret_buf  (its:ite,1:nsoil) )
+    if ( .not. allocated (NoahmpIO%sfcheadrecv_buf)) allocate ( NoahmpIO%sfcheadrecv_buf(its:ite) )
     if ( .not. allocated (NoahmpIO%soldrain)  ) allocate ( NoahmpIO%soldrain   (its:ite) )
     if ( .not. allocated (NoahmpIO%qtiledrain)) allocate ( NoahmpIO%qtiledrain (its:ite) )
     if ( .not. allocated (NoahmpIO%zwatble2d) ) allocate ( NoahmpIO%zwatble2d  (its:ite) )
@@ -858,6 +865,13 @@ contains
     NoahmpIO%sh2o2_buf       = 0.0
     NoahmpIO%sh2o3_buf       = 0.0
     NoahmpIO%sh2o4_buf       = 0.0
+    NoahmpIO%smois_prev      = 0.0
+    NoahmpIO%sh2o_prev       = 0.0
+    NoahmpIO%smcratio_buf    = 1.0
+    NoahmpIO%sh2oratio_buf   = 1.0
+    NoahmpIO%smcret_buf      = 0.0
+    NoahmpIO%sh2oret_buf     = 0.0
+    NoahmpIO%sfcheadrecv_buf = 0.0
 
     NoahmpIO%infxsrt         = 0.0
     NoahmpIO%sfcheadrt       = 0.0

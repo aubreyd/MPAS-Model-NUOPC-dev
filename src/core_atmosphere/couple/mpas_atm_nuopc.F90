@@ -7,7 +7,7 @@ module mpas_atm_nuopc
   use mpas_nuopc_utils, only: check, printa, gridCreate
   use mpas_subdriver, only: mpas_init, mpas_run, mpas_finalize
   use mpas_nuopc_fields, only: update_import_fields_before_advance, &
-       update_export_fields_after_advance
+       update_export_fields_after_advance, snapshot_soil_moisture
   use atm_core, only: atm_core_run_start, atm_core_run_advance
   use esmf
   use nuopc
@@ -571,6 +571,9 @@ contains
        call update_import_fields_before_advance(model, domain, diag_physics)
     end if
     after_first_advance = .true.
+
+    ! denominators of the soil moisture ratios exported after this step
+    call snapshot_soil_moisture(domain)
 
     ! atm_core_run_advance takes a single timestep
     do while (currTime < advEndTime)

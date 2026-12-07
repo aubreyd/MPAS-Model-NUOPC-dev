@@ -463,6 +463,13 @@ contains
     if ( allocated (NoahmpIO%sh2o2_buf))  deallocate ( NoahmpIO%sh2o2_buf)
     if ( allocated (NoahmpIO%sh2o3_buf))  deallocate ( NoahmpIO%sh2o3_buf)
     if ( allocated (NoahmpIO%sh2o4_buf))  deallocate ( NoahmpIO%sh2o4_buf)
+    if ( allocated (NoahmpIO%smois_prev))    deallocate ( NoahmpIO%smois_prev)
+    if ( allocated (NoahmpIO%sh2o_prev))     deallocate ( NoahmpIO%sh2o_prev)
+    if ( allocated (NoahmpIO%smcratio_buf))  deallocate ( NoahmpIO%smcratio_buf)
+    if ( allocated (NoahmpIO%sh2oratio_buf)) deallocate ( NoahmpIO%sh2oratio_buf)
+    if ( allocated (NoahmpIO%smcret_buf))    deallocate ( NoahmpIO%smcret_buf)
+    if ( allocated (NoahmpIO%sh2oret_buf))   deallocate ( NoahmpIO%sh2oret_buf)
+    if ( allocated (NoahmpIO%sfcheadrecv_buf)) deallocate ( NoahmpIO%sfcheadrecv_buf)
 
     if ( allocated (NoahmpIO%soldrain)  ) deallocate ( NoahmpIO%soldrain            )
     if ( allocated (NoahmpIO%qtiledrain)) deallocate ( NoahmpIO%qtiledrain          )
