@@ -631,28 +631,28 @@ contains
           if (.not. skip_soil_moisture_import) then
              where (mpas_noahmp%sh2o1_imp_buf(mpas_noahmp%its:mpas_noahmp%ite) /= coupling_missing_value)
                 sh2o(1, mpas_noahmp%its:mpas_noahmp%ite) = &
-                     mpas_noahmp%sh2o1_buf(mpas_noahmp%its:mpas_noahmp%ite)
+                     mpas_noahmp%sh2o1_imp_buf(mpas_noahmp%its:mpas_noahmp%ite)
              end where
           end if
        case("sh2oret2")
           if (.not. skip_soil_moisture_import) then
              where (mpas_noahmp%sh2o2_imp_buf(mpas_noahmp%its:mpas_noahmp%ite) /= coupling_missing_value)
                 sh2o(2, mpas_noahmp%its:mpas_noahmp%ite) = &
-                     mpas_noahmp%sh2o2_buf(mpas_noahmp%its:mpas_noahmp%ite)
+                     mpas_noahmp%sh2o2_imp_buf(mpas_noahmp%its:mpas_noahmp%ite)
              end where
           end if
        case("sh2oret3")
           if (.not. skip_soil_moisture_import) then
              where (mpas_noahmp%sh2o3_imp_buf(mpas_noahmp%its:mpas_noahmp%ite) /= coupling_missing_value)
                 sh2o(3, mpas_noahmp%its:mpas_noahmp%ite) = &
-                     mpas_noahmp%sh2o3_buf(mpas_noahmp%its:mpas_noahmp%ite)
+                     mpas_noahmp%sh2o3_imp_buf(mpas_noahmp%its:mpas_noahmp%ite)
              end where
           end if
        case("sh2oret4")
           if (.not. skip_soil_moisture_import) then
              where (mpas_noahmp%sh2o4_imp_buf(mpas_noahmp%its:mpas_noahmp%ite) /= coupling_missing_value)
                 sh2o(4, mpas_noahmp%its:mpas_noahmp%ite) = &
-                     mpas_noahmp%sh2o4_buf(mpas_noahmp%its:mpas_noahmp%ite)
+                     mpas_noahmp%sh2o4_imp_buf(mpas_noahmp%its:mpas_noahmp%ite)
              end where
           end if
 
