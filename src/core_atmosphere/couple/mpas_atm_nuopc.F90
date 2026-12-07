@@ -566,6 +566,18 @@ contains
     ! this prints -888
     ! if (io_rank) print *, "MPAS: sfcrunoff =", mpas_noahmp%sfcrunoff
 
+    ! Noah-MP adds sfcheadrt to the surface inflow on every call and
+    ! overwrites infxsrt each call, so with more than one MPAS step per
+    ! coupling step the imported surface head would be added repeatedly and
+    ! only the last step's infiltration excess would reach WRF-Hydro.
+    if (mpas_noahmp%sfcheadrt_import_l .and. timeStep /= mpasTimeStep) then
+       call ESMF_LogSetError(ESMF_RC_ARG_BAD, &
+            msg="MPAS: surface head coupling (sfchead) needs the coupling "// &
+                "interval to equal the MPAS time step (config_dt)", &
+            line=__LINE__, file=file, rcToReturn=rc)
+       return
+    end if
+
     ! if cold start, do not update import fields during first timestep
     if (after_first_advance .or. config_do_restart) then
        call update_import_fields_before_advance(model, domain, diag_physics)
